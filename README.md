@@ -28,6 +28,8 @@ Then, inside Claude Code:
 
 When you install it, Claude Code asks for **job_pilot_home**: the folder where your private data will live. `~/job-pilot` is a good choice. The plugin's code never stores anything about you; everything lives in that folder.
 
+If you weren't asked (e.g. you installed from the command line), set it with `/plugin configure job-pilot@job-pilot`. Until it's set, the plugin's MCP servers don't start.
+
 ## First run
 
 ```
