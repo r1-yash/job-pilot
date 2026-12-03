@@ -1,0 +1,387 @@
+"""Fact-check tailored resumes against the master, and compile them to one-page PDFs.
+
+A tailored .tex may only REORDER, DROP and lightly REWORD what is already in the master
+(facts.yaml `resume_tex`, default resume/master.tex).
+
+ERRORS (block the PDF):
+  - header (everything before the first \\section) differs from the master
+  - a protected section (facts.yaml `resume_protected_sections`, default [EDUCATION]) differs
+  - more \\item bullets than the master
+  - a number not present in the master or facts.yaml
+  - a number moved into a bullet whose closest master bullet doesn't contain it
+  - a URL not present in the master
+  - a claim word (led, managed, million, award, ...) not present in the master or facts.yaml
+  - a tech/proper term (capital, digit or symbol, e.g. Kubernetes, C++, Node.js) not in the
+    master or facts.yaml
+WARNINGS (shown for review, do not block):
+  - new ordinary lowercase words (rewording)
+Layout changes in the preamble (margins, spacing) are allowed and not checked.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from . import config, paths
+
+DEFAULT_RESUME_TEX = "resume/master.tex"
+DRAFT_NAME = "master.draft.tex"
+
+# Words allowed in rewording without review noise (connectives etc.)
+COMMON = set("""
+a an the and or of to in on for with by from at as into via over under using use used
+that which who while is are was were be been this these those its it their our my
+across through within without than then also both each per all any new more most
+""".split())
+
+# New words that would add leadership / scale / impact claims -> ERROR if not in the source.
+RISKY = set("""
+led lead leading managed manager mentored mentoring team teams founded co-founded owned
+users customers clients million millions billion thousand thousands scaled scalable scale
+revenue saved increased improved boosted grew growth accelerated award awarded winner won
+published patent senior expert spearheaded headed directed
+""".split())
+
+NUM_RE = re.compile(r"\d+(?:[.,/]\d+)*")
+TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+#./\-]*[A-Za-z0-9+#]|[A-Za-z0-9]")
+
+
+class ResumeError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- text helpers
+def strip_comments(tex: str) -> str:
+    return re.sub(r"(?<!\\)%.*", "", tex)
+
+
+def body(tex: str) -> str:
+    m = re.search(r"\\begin\{document\}(.*)\\end\{document\}", tex, re.S)
+    if not m:
+        raise ResumeError("No \\begin{document}...\\end{document} found")
+    return m.group(1)
+
+
+def items(tex: str) -> list[str]:
+    """Each \\item's text (up to the next \\item or \\end{itemize})."""
+    return re.findall(r"\\item(.*?)(?=\\item|\\end\{itemize\})", strip_comments(tex), re.S)
+
+
+def overlap(a: str, b: str) -> float:
+    wa, wb = set(a.lower().split()), set(b.lower().split())
+    return len(wa & wb) / (len(wa | wb) or 1)
+
+
+def urls(tex: str) -> set[str]:
+    found = set(re.findall(r"\\href\{([^}]*)\}", tex)) | set(re.findall(r"\\url\{([^}]*)\}", tex))
+    found |= {u for u in re.findall(r"\\projhead\{[^}]*\}\{([^}]*)\}", tex) if u.strip()}
+    return found
+
+
+def plain(tex: str) -> str:
+    """LaTeX body -> roughly the visible text."""
+    t = strip_comments(tex)
+    t = re.sub(r"\\href\{[^}]*\}", "", t)                 # drop URL arg, keep link text
+    t = re.sub(r"\\projhead\{([^}]*)\}\{[^}]*\}\{([^}]*)\}", r"\1 \2", t)
+    t = re.sub(r"\\begin\{tabular\}\{(?:[^{}]|\{[^{}]*\})*\}", " ", t)   # column spec is layout
+    t = re.sub(r"\\(begin|end)\{[^}]*\}(\[[^\]]*\])?(\{[^}]*\})?", " ", t)
+    t = re.sub(r"\\fontsize\{[^}]*\}\{[^}]*\}", " ", t)
+    t = re.sub(r"\\(vspace|hspace)\*?\{[^}]*\}", " ", t)
+    t = re.sub(r"\\\\(\[[^\]]*\])?", " ", t)
+    t = t.replace("\\%", "%").replace("\\&", "&").replace("\\#", "#").replace("\\_", "_")
+    t = t.replace("--", "-").replace("\\textbar{}", "|").replace("\\textbar", "|")
+    t = re.sub(r"\\[a-zA-Z]+\*?", " ", t)                 # remaining commands
+    t = re.sub(r"[{}]", " ", t)
+    return re.sub(r"\s+", " ", t)
+
+
+def section(tex: str, name: str) -> str | None:
+    """A section's content (comments stripped, whitespace normalized), or None if absent."""
+    b = strip_comments(body(tex)) + "\\end{document}"
+    m = re.search(rf"\\section\*?\{{\s*{re.escape(name)}\s*\}}(.*?)(?=\\section\*?\{{|\\end\{{document\}})",
+                  b, re.S | re.I)
+    return re.sub(r"\s+", " ", strip_comments(m.group(1))).strip() if m else None
+
+
+def header(tex: str) -> str:
+    return re.sub(r"\s+", " ", strip_comments(body(tex).split("\\section", 1)[0])).strip()
+
+
+def numbers(text: str) -> set[str]:
+    return set(NUM_RE.findall(text))
+
+
+def tokens(text: str) -> list[tuple[str, bool]]:
+    """(token, sentence_initial) pairs."""
+    out = []
+    for m in TOKEN_RE.finditer(text):
+        before = text[: m.start()].rstrip()
+        initial = before == "" or before[-1] in ".:;|•"
+        out.append((m.group(0).strip(".-/"), initial))
+    return out
+
+
+def is_term(tok: str) -> bool:
+    return bool(re.search(r"[A-Z0-9+#]", tok[1:] if tok else "") or re.search(r"[0-9+#./]", tok))
+
+
+def facts_dump(facts: dict | None) -> str:
+    return yaml.safe_dump(facts or {}, allow_unicode=True)
+
+
+# ---------------------------------------------------------------- check
+@dataclass
+class CheckResult:
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+
+def check(master: str, tailored: str, facts_text: str = "",
+          protected: list[str] | None = None) -> CheckResult:
+    """Compare a tailored resume's LaTeX source with the master's."""
+    res = CheckResult()
+    protected = protected if protected is not None else ["EDUCATION"]
+    mb, tb = body(master), body(tailored)
+
+    if header(tailored) != header(master):
+        res.errors.append("Header (name/contacts, everything before the first \\section) differs from the master. It must be identical.")
+    for name in protected:
+        ms, ts = section(master, name), section(tailored, name)
+        if ms is not None and ts != ms:
+            res.errors.append(f"{name} section differs from the master (or is missing). It must be identical.")
+
+    n_orig, n_new = len(items(mb)), len(items(tb))
+    if n_new > n_orig:
+        res.errors.append(f"{n_new} bullets vs {n_orig} in the master. Bullets may be dropped, never added.")
+
+    for u in sorted(urls(tb) - urls(mb)):
+        res.errors.append(f"New URL not in the master: {u}")
+
+    src_plain = plain(mb) + " " + facts_text
+    new_plain = plain(tb)
+
+    for n in sorted(numbers(new_plain) - numbers(src_plain)):
+        res.errors.append(f"Number '{n}' is not in the master resume or facts.yaml")
+
+    # Numbers must stay in the bullet they came from (no moving "40%" into a new claim).
+    orig_items = [plain(i) for i in items(mb)]
+    for item in items(tb):
+        p = plain(item)
+        nums = numbers(p)
+        if not nums or not orig_items:
+            continue
+        best = max(orig_items, key=lambda o: overlap(o, p))
+        moved = nums - numbers(best)
+        if moved:
+            res.errors.append(f"Number(s) {sorted(moved)} not in the matching master bullet: \"{p.strip()[:90]}...\"")
+
+    src_vocab = {t.lower() for t, _ in tokens(src_plain)}
+    risky_seen, new_terms, new_words = set(), set(), set()
+    for tok, initial in tokens(new_plain):
+        low = tok.lower()
+        if low in src_vocab or NUM_RE.fullmatch(tok):
+            continue
+        if low in RISKY:
+            risky_seen.add(tok)
+        elif low in COMMON:
+            continue
+        elif is_term(tok) or (tok[:1].isupper() and not initial):
+            new_terms.add(tok)
+        else:
+            new_words.add(low)
+    for tok in sorted(risky_seen):
+        res.errors.append(f"Claim word '{tok}' is not in the master. Leadership/scale/impact claims can't be added.")
+    for t in sorted(new_terms):
+        res.errors.append(f"Term '{t}' is not in the master resume or facts.yaml (possible invented skill)")
+    if new_words:
+        res.warnings.append("New wording to review: " + ", ".join(sorted(new_words)))
+    return res
+
+
+# ---------------------------------------------------------------- build
+def tectonic() -> str | None:
+    return shutil.which("tectonic")
+
+
+def page_count(log: Path) -> int | None:
+    if not log.exists():
+        return None
+    m = re.search(r"Output written on .*?\((\d+) pages?", log.read_text(errors="ignore"))
+    return int(m.group(1)) if m else None
+
+
+def compile_pdf(tex_path: Path, out_pdf: Path) -> int:
+    """Compile with tectonic, move the PDF to out_pdf, return the page count."""
+    exe = tectonic()
+    if not exe:
+        raise ResumeError("tectonic not found. Install it (see README: macOS `brew install tectonic`, "
+                          "Linux/Windows: https://tectonic-typesetting.github.io/en-US/install.html).")
+    build_dir = tex_path.parent / ".build"
+    shutil.rmtree(build_dir, ignore_errors=True)
+    build_dir.mkdir()
+    try:
+        r = subprocess.run([exe, "--keep-logs", "--outdir", str(build_dir), str(tex_path)],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            errs = [l for l in (r.stdout + r.stderr).splitlines() if "error" in l.lower() or l.startswith("!")]
+            raise ResumeError("LaTeX compile failed:\n" + "\n".join(errs[-15:] or [r.stderr[-1500:]]))
+        pages = page_count(build_dir / (tex_path.stem + ".log")) or 0
+        shutil.move(str(build_dir / (tex_path.stem + ".pdf")), out_pdf)
+        return pages
+    finally:
+        shutil.rmtree(build_dir, ignore_errors=True)
+
+
+def pdf_name(facts: dict) -> str:
+    n = (facts.get("profile") or {}).get("name") or ""
+    n = re.sub(r"\W+", "_", str(n)).strip("_")
+    return f"{n}_Resume.pdf" if n and n != "Your_Name" else "Resume.pdf"
+
+
+def master_path(facts: dict) -> Path:
+    rel = facts.get("resume_tex") or DEFAULT_RESUME_TEX
+    p = Path(str(rel)).expanduser()
+    return p if p.is_absolute() else paths.home() / p
+
+
+def protected_sections(facts: dict) -> list[str]:
+    v = facts.get("resume_protected_sections")
+    return [str(x) for x in v] if isinstance(v, list) else ["EDUCATION"]
+
+
+def _one_page_msg(pages: int) -> str:
+    return (f"ERROR Resume is {pages} pages. It must be exactly 1 page: tighten spacing or drop the "
+            "least relevant bullet.")
+
+
+def build_job(job_id: str, check_only: bool = False) -> str:
+    facts = config.facts()
+    master = master_path(facts)
+    if not master.exists():
+        return f"ERROR: master resume {master} not found. Run /job-pilot:job-search init first."
+    tex = paths.job_dir(job_id) / "resume.tex"
+    if not tex.exists():
+        return f"ERROR: {tex} not found. Write the tailored copy of the master there first."
+    res = check(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"),
+                facts_dump(facts), protected_sections(facts))
+    out = [f"WARN  {w}" for w in res.warnings] + [f"ERROR {e}" for e in res.errors]
+    if res.errors:
+        out.append(f"\nFact-check FAILED ({len(res.errors)} error(s)). No PDF built. Fix the .tex, never the checker.")
+        return "\n".join(out)
+    out.append("Fact-check passed.")
+    if check_only:
+        return "\n".join(out)
+    pdf = tex.parent / pdf_name(facts)
+    pages = compile_pdf(tex, pdf)
+    out.append(f"Built {pdf} ({pages} page{'s' if pages != 1 else ''})")
+    if pages != 1:
+        out.append(_one_page_msg(pages))
+    return "\n".join(out)
+
+
+def validate_master_source(tex: str) -> list[str]:
+    errs = []
+    try:
+        b = body(tex)
+    except ResumeError as e:
+        return [str(e)]
+    if "\\section" not in b:
+        errs.append("No \\section found: the header must be followed by sections.")
+    if not header(tex):
+        errs.append("Empty header: put the name and contacts before the first \\section.")
+    if not items(b):
+        errs.append("No \\item bullets found inside itemize.")
+    return errs
+
+
+def build_master(approved: bool = False) -> str:
+    """Compile resume/master.draft.tex (or the master if there is no draft) and require one page.
+    No fact-check: the master is the source of truth. With approved=True (only after the user has
+    seen the PDF and said yes), the draft becomes the master; an older master is kept as a backup."""
+    facts = config.facts(required=False)
+    master = master_path(facts)
+    draft = master.parent / DRAFT_NAME
+    src = draft if draft.exists() else master
+    if not src.exists():
+        return (f"ERROR: neither {draft} nor {master} exists. Write the converted resume to {draft} "
+                "first (start from the plugin's templates/resume_template.tex).")
+    problems = validate_master_source(src.read_text(encoding="utf-8"))
+    if problems:
+        return "ERROR: " + " ".join(problems)
+    pdf = src.with_suffix(".pdf")
+    pages = compile_pdf(src, pdf)
+    out = [f"Built {pdf} ({pages} page{'s' if pages != 1 else ''}) from {src.name}. Not fact-checked (master mode)."]
+    if pages != 1:
+        out.append(_one_page_msg(pages))
+        if approved:
+            out.append("Not saved as master: it must be one page first.")
+        return "\n".join(out)
+    if not approved:
+        if src == draft:
+            out.append("Show this PDF to the user. Only after they approve it, call build_resume(master=true, "
+                       "approved=true) to save it as the master.")
+        return "\n".join(out)
+    if src == master:
+        out.append(f"{master} is already the master.")
+        return "\n".join(out)
+    if master.exists():
+        backup = master.with_name(f"{master.stem}.{time.strftime('%Y%m%d-%H%M%S')}.bak.tex")
+        shutil.copy2(master, backup)
+        out.append(f"Previous master kept as {backup.name}.")
+    draft.replace(master)
+    pdf.replace(master.with_suffix(".pdf"))
+    out.append(f"Saved as master: {master}. Tailored resumes are now fact-checked against it.")
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- extraction
+def extract_text(path: str) -> str:
+    p = Path(path).expanduser()
+    if not p.is_absolute():
+        p = paths.home() / p
+    if not p.exists():
+        return f"ERROR: {p} not found."
+    suffix = p.suffix.lower()
+    if suffix == ".pdf":
+        return (f"{p} is a PDF. This tool doesn't parse PDFs: read it directly with the Read tool, "
+                "which shows both the text and the layout.")
+    if suffix in {".tex", ".txt", ".md"}:
+        return p.read_text(encoding="utf-8", errors="replace")
+    if suffix == ".docx":
+        import docx  # python-docx
+
+        d = docx.Document(str(p))
+        lines: list[str] = []
+        for para in d.paragraphs:
+            t = para.text.strip()
+            if not t:
+                continue
+            style = (para.style.name or "").lower() if para.style is not None else ""
+            if "list" in style:
+                t = "- " + t
+            elif style.startswith("heading") or style == "title":
+                t = "## " + t
+            lines.append(t)
+        for ti, table in enumerate(d.tables, 1):
+            lines.append(f"\n[table {ti}]")
+            for row in table.rows:
+                cells = [c.text.strip() for c in row.cells]
+                lines.append(" | ".join(c for c in cells if c))
+        links = sorted({r.target_ref for r in d.part.rels.values() if "hyperlink" in r.reltype})
+        if links:
+            lines.append("\n[links]")
+            lines += links
+        return "\n".join(lines) or "(no text found in the document)"
+    if suffix == ".doc":
+        return "ERROR: old .doc files aren't supported. Save it as .docx or PDF and try again."
+    return f"ERROR: unsupported file type {suffix!r}. Use .pdf (read it directly), .docx or .tex."

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
-from . import fetch, tracker
+from . import fetch, resume, tracker, workspace
 from .config import ConfigError
 
 mcp = MCPServer("job-pilot")
@@ -73,6 +73,61 @@ def tracker_summary() -> str:
     try:
         return tracker.summary_text()
     except (tracker.TrackerError, ConfigError) as e:
+        return _err(e)
+
+
+# ---------------------------------------------------------------- setup and resume
+@tool
+def init_workspace() -> str:
+    """Create the data folder (JOB_PILOT_HOME, default ~/job-pilot) with jobs/, resume/, upload/,
+    tracker.csv, and starter facts.yaml / targets.yaml copied from the plugin templates.
+    Never overwrites existing files. Safe to run again. If it reports that upload/ was just created,
+    the user must reconnect the pilotfish MCP server once (/mcp) before applying."""
+    return workspace.init_workspace()
+
+
+@tool
+def extract_resume_text(path: str) -> str:
+    """Return the text of the user's existing resume so it can be converted to the job-pilot template.
+
+    Supports .docx (paragraphs, tables and links) and .tex/.txt/.md (returned as is).
+    For a .pdf, read the file directly with the Read tool instead; this tool says so.
+
+    Args:
+        path: absolute path, ~/..., or a path relative to the data folder.
+    """
+    try:
+        return resume.extract_text(path)
+    except Exception as e:  # corrupt or unreadable files
+        return _err(e)
+
+
+@tool
+def build_resume(job_id: str | None = None, check_only: bool = False, master: bool = False,
+                 approved: bool = False) -> str:
+    """Fact-check and compile a resume to a one-page PDF.
+
+    Job mode (job_id given): checks jobs/<job_id>/resume.tex against the master resume and
+    facts.yaml, then compiles it to jobs/<job_id>/<Name>_Resume.pdf. ERROR lines block the PDF:
+    fix the .tex, never the checker. WARN lines list new wording to review by hand.
+
+    Master mode (master=true, used only by init): compiles resume/master.draft.tex (or the master)
+    and requires exactly one page, with no fact-check. Pass approved=true ONLY after the user has
+    looked at the rendered PDF and approved it: the draft then becomes the master.
+
+    Args:
+        job_id: the job whose tailored resume.tex to check and build.
+        check_only: job mode only: run the fact-check without compiling.
+        master: build the master draft instead of a job resume.
+        approved: master mode only: the user approved the PDF, save the draft as the master.
+    """
+    try:
+        if master:
+            return resume.build_master(approved)
+        if not job_id:
+            return "ERROR: give a job_id, or master=true."
+        return resume.build_job(job_id, check_only)
+    except (resume.ResumeError, ConfigError, ValueError) as e:
         return _err(e)
 
 

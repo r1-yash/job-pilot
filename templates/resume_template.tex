@@ -1,0 +1,75 @@
+% job-pilot resume template: clean, one page, ATS-friendly (single column, real text, no images).
+%
+% /job-pilot:job-search init converts your existing resume into this layout. You approve the
+% rendered PDF once, and it becomes your master (resume/master.tex in your data folder).
+% Tailored resumes are copies of the master that only reorder, drop or lightly reword;
+% the fact-checker compares every tailored copy against the master and facts.yaml.
+%
+% Conventions the fact-checker relies on (keep them):
+%   * Everything before the first \section is the HEADER (name, contacts). Never changed when tailoring.
+%   * \section{EDUCATION} is protected (identical in every tailored copy). Others may be reordered.
+%   * Every bullet is an \item inside itemize. Tailoring may drop bullets, never add them.
+%   * Project titles use \projhead{Name}{URL or empty}{one-line tagline}.
+%   * Keep URLs in \href{...}{...}.
+% Compile with: tectonic master.tex   (XeTeX: Unicode text, so ATS parsers can extract it)
+% Use letterpaper or a4paper for your region.
+
+\documentclass[11pt,letterpaper]{article}
+\usepackage{fontspec}   % Latin Modern, real Unicode text
+\usepackage[margin=0.6in,top=0.5in,bottom=0.5in]{geometry}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+\titleformat{\section}{\large\bfseries\scshape}{}{0pt}{}[\vspace{-6pt}\rule{\linewidth}{0.4pt}]
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+
+\setlist[itemize]{leftmargin=1.2em, itemsep=1pt, topsep=2pt, parsep=0pt, label=\textbullet}
+
+% \entry{Role or degree}{Dates}{Organization}{Location}
+\newcommand{\entry}[4]{%
+  \textbf{#1} \hfill #2 \\
+  \textit{#3} \hfill \textit{#4}\par}
+% \projhead{Project name}{URL (may be empty)}{One-line tagline}
+\newcommand{\projhead}[3]{%
+  \textbf{#1}\ifx&#2&\else\ \textbar\ \href{#2}{\small link}\fi\ -- \textit{#3}\par}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Your Name}\\[3pt]
+  City, Country \textbar\
+  \href{mailto:you@example.com}{you@example.com} \textbar\
+  +1 555 0100 \textbar\
+  \href{https://linkedin.com/in/your-handle}{linkedin.com/in/your-handle} \textbar\
+  \href{https://github.com/your-handle}{github.com/your-handle}
+\end{center}
+
+\section{EDUCATION}
+\entry{B.S. in Computer Science}{Sep 2022 -- May 2026}{Example University}{City, Country}
+GPA: 3.7/4.0
+
+\section{EXPERIENCE}
+\entry{Software Engineering Intern}{Jun 2025 -- Aug 2025}{Example Corp}{City, Country}
+\begin{itemize}
+  \item Built a REST API in Python and FastAPI that serves 12 internal dashboards.
+  \item Cut the nightly data job from 40 minutes to 9 minutes by batching database writes.
+\end{itemize}
+
+\section{PROJECTS}
+\projhead{Sample Project}{https://github.com/your-handle/sample-project}{A short description of what it does}
+\begin{itemize}
+  \item Wrote a command-line tool in Go that syncs local notes to a self-hosted server.
+  \item Added end-to-end tests with 85\% line coverage.
+\end{itemize}
+
+\section{SKILLS}
+\textbf{Languages:} Python, Go, SQL \\
+\textbf{Tools:} Git, Docker, PostgreSQL, Linux
+
+\end{document}

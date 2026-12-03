@@ -1,0 +1,110 @@
+# facts.yaml: the ONLY source of truth about you.
+# /job-pilot:job-search init drafts it from your resume and confirms it with you section by section.
+# It lives in your data folder (~/job-pilot/facts.yaml) and never leaves your machine.
+#
+# Rules job-pilot follows:
+#   - It may only claim what is written here or in your master resume. Nothing is invented or rounded up.
+#   - null means "unknown": it stops and asks you, then writes your answer back here.
+#   - Every answer you give lands under `answers:` (form fields) or `notes:` (other confirmed facts),
+#     so you are never asked twice.
+
+profile:
+  name: Your Name
+  email: you@example.com
+  phone: "+1 555 0100"
+  linkedin: linkedin.com/in/your-handle
+  github: github.com/your-handle
+  website: null
+  current_location: null            # e.g. "Austin, TX, United States"
+
+# ---------------------------------------------------------------- what you're looking for
+# Triage reads these instead of any built-in assumption.
+target_roles:                        # role families you want
+  - backend engineer
+  - software engineer
+target_levels:                       # any of: intern, new-grad, junior, mid, senior, staff, principal
+  - new-grad
+  - junior
+not_roles:                           # roles to skip even if the title passes the filters
+  - sales
+  - frontend-only
+max_years_required: 2                # skip jobs that require more years than this (null = no limit)
+
+# ---------------------------------------------------------------- background
+education:
+  - school: Example University
+    degree: B.S. in Computer Science
+    location: City, Country
+    start: 2022-09
+    end: 2026-05                     # expected end if still studying
+    grade: null                      # e.g. "GPA 3.7/4.0", as it appears on transcripts
+
+experience:
+  - company: Example Corp
+    title: Software Engineering Intern
+    location: City, Country
+    start: 2025-06
+    end: 2025-08
+    bullets:
+      - "Copy each resume bullet verbatim, with real numbers only."
+
+# Total professional experience in months. Never round up.
+total_experience_months: 3
+
+projects:
+  - name: Sample Project
+    url: null
+    tagline: One-line description
+    stack: [Python]
+    bullets:
+      - "Copy each resume bullet verbatim."
+
+skills:                              # group however you like; only list what you can defend
+  languages: []
+  frameworks: []
+  tools: []
+
+# Skills you do NOT have, so they are never claimed even if a JD wants them.
+not_skills: []
+
+achievements: []
+
+# ---------------------------------------------------------------- answers to form questions
+# null = ask first. Keys can be added freely: every answer you give is written back here.
+answers:
+  work_authorization: {}             # per country, e.g. {US: "citizen", CA: "needs sponsorship"}
+  needs_visa_sponsorship: null
+  willing_to_relocate: null
+  open_to: null                      # e.g. [remote, hybrid, onsite]
+  available_from: null               # e.g. "2026-06-01"
+  notice_period: null
+  internship_duration_months: null
+  expected_compensation:             # currency-neutral; leave null to be asked per job
+    amount: null                     # e.g. 85000, or a range "80000-95000"
+    currency: null                   # ISO 4217, e.g. USD, EUR, INR
+    period: null                     # year | month | hour
+  pronouns: null
+  gender: null
+  eeo_decline: null                  # true = choose "decline to answer" on voluntary EEO questions
+  how_did_you_hear: null
+
+# User-confirmed facts that don't fit above (replaces any separate "memory" files).
+# One line each; add the date you confirmed it. Only things the user actually said.
+notes: []
+#  - "Comfortable presenting to non-technical stakeholders (confirmed 2026-01-15)"
+
+# ---------------------------------------------------------------- resume
+resume_tex: resume/master.tex        # the approved master; tailored copies are checked against it
+resume_protected_sections: [EDUCATION]   # \section names that must stay identical when tailoring
+
+# ---------------------------------------------------------------- applying
+# Keep auto_submit false until YOU decide to turn it on. job-pilot never changes it.
+apply_policy:
+  auto_submit: false
+  daily_submit_cap: 5                # null = no cap
+  claude_writes_free_text: false     # true = free-text/opinion answers are written from your facts only
+  only_verdict: apply
+  submission_log: submissions.log
+  hold:                              # never auto-submitted
+    companies: []
+    job_ids: []

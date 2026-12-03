@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import re
+import shutil
+
+import pytest
+import yaml
+
+from job_pilot import paths, resume
+
+MASTER = (paths.TEMPLATES / "resume_template.tex").read_text()
+needs_tectonic = pytest.mark.skipif(not shutil.which("tectonic"), reason="tectonic not installed")
+
+EXP_B1 = r"\item Built a REST API in Python and FastAPI that serves 12 internal dashboards."
+EXP_B2 = r"\item Cut the nightly data job from 40 minutes to 9 minutes by batching database writes."
+PROJ_B1 = r"\item Wrote a command-line tool in Go that syncs local notes to a self-hosted server."
+PROJ_B2 = r"\item Added end-to-end tests with 85\% line coverage."
+
+
+def sec(tex: str, name: str) -> str:
+    tex = tex[tex.index(r"\begin{document}"):]
+    m = re.search(rf"\\section\{{{name}\}}.*?(?=\\section\{{|\\end\{{document\}})", tex, re.S)
+    return m.group(0)
+
+
+def chk(tailored: str, facts: dict | None = None) -> resume.CheckResult:
+    return resume.check(MASTER, tailored, resume.facts_dump(facts), ["EDUCATION"])
+
+
+def test_master_against_itself_passes():
+    r = chk(MASTER)
+    assert r.ok and not r.warnings
+
+
+def test_pure_reorder_passes():
+    t = MASTER
+    exp, proj = sec(t, "EXPERIENCE"), sec(t, "PROJECTS")
+    t = t.replace(exp, "@@E@@").replace(proj, exp).replace("@@E@@", proj)        # swap sections
+    t = t.replace(EXP_B1, "@@1@@").replace(EXP_B2, EXP_B1).replace("@@1@@", EXP_B2)  # swap bullets
+    t = t.replace("Python, Go, SQL", "SQL, Go, Python")                            # reorder skills
+    assert t != MASTER
+    r = chk(t)
+    assert r.ok, r.errors
+    assert not r.warnings
+
+
+def test_dropping_a_bullet_passes():
+    r = chk(MASTER.replace(PROJ_B2, ""))
+    assert r.ok, r.errors
+
+
+def test_layout_change_in_preamble_passes():
+    r = chk(MASTER.replace("margin=0.6in", "margin=0.5in"))
+    assert r.ok, r.errors
+
+
+def test_rejects_new_number():
+    r = chk(MASTER.replace("12 internal dashboards", "15 internal dashboards"))
+    assert any("Number '15'" in e for e in r.errors)
+
+
+def test_rejects_new_term():
+    r = chk(MASTER.replace("Git, Docker, PostgreSQL", "Git, Docker, Kubernetes, PostgreSQL"))
+    assert any("Term 'Kubernetes'" in e for e in r.errors)
+
+
+def test_new_term_allowed_when_in_facts():
+    r = chk(MASTER.replace("Git, Docker, PostgreSQL", "Git, Docker, Kubernetes, PostgreSQL"),
+            facts={"notes": ["Used Kubernetes for a class project (confirmed 2026-01-15)"]})
+    assert r.ok, r.errors
+
+
+def test_rejects_claim_word():
+    r = chk(MASTER.replace(r"\item Built a REST API", r"\item Led a team that built a REST API"))
+    assert any("Claim word 'Led'" in e for e in r.errors)
+
+
+@pytest.mark.parametrize("word", ["managed", "million", "improved", "award"])
+def test_rejects_other_claim_words(word):
+    r = chk(MASTER.replace("by batching database writes", f"by batching database writes ({word})"))
+    assert any(f"Claim word '{word}'" in e for e in r.errors)
+
+
+def test_rejects_extra_bullet():
+    r = chk(MASTER.replace(PROJ_B1, PROJ_B1 + "\n  " + PROJ_B1))
+    assert any("bullets" in e and "never added" in e for e in r.errors)
+
+
+def test_rejects_moved_number():
+    # 85 exists in the master, but not in this bullet.
+    r = chk(MASTER.replace("syncs local notes to a self-hosted server.",
+                           "syncs local notes to a self-hosted server with 85\\% coverage."))
+    assert any("not in the matching master bullet" in e for e in r.errors)
+
+
+def test_rejects_new_url():
+    r = chk(MASTER.replace("https://github.com/your-handle/sample-project", "https://example.org/other"))
+    assert any("New URL" in e for e in r.errors)
+
+
+def test_rejects_header_change():
+    r = chk(MASTER.replace("+1 555 0100", "+1 555 0199"))
+    assert any("Header" in e for e in r.errors)
+
+
+def test_rejects_education_change():
+    r = chk(MASTER.replace("GPA: 3.7/4.0", "GPA: 3.7/4.0, Dean's list"))
+    assert any("EDUCATION" in e for e in r.errors)
+
+
+def test_rejects_missing_education():
+    r = chk(MASTER.replace(sec(MASTER, "EDUCATION"), ""))
+    assert any("EDUCATION" in e for e in r.errors)
+
+
+def test_new_lowercase_wording_is_a_warning():
+    r = chk(MASTER.replace("syncs local notes", "mirrors local notes"))
+    assert r.ok, r.errors
+    assert r.warnings and "mirrors" in r.warnings[0]
+
+
+# ---------------------------------------------------------------- build (needs tectonic)
+def write_facts(home, **kw):
+    f = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
+    f.update(kw)
+    (home / "facts.yaml").write_text(yaml.safe_dump(f))
+
+
+@needs_tectonic
+def test_build_master_requires_approval_then_saves(home):
+    write_facts(home)
+    (home / "resume").mkdir()
+    draft = home / "resume" / resume.DRAFT_NAME
+    draft.write_text(MASTER)
+    out = resume.build_master()
+    assert "(1 page)" in out and "approve" in out
+    assert not (home / "resume" / "master.tex").exists()
+
+    out = resume.build_master(approved=True)
+    assert "Saved as master" in out
+    assert (home / "resume" / "master.tex").read_text() == MASTER
+    assert not draft.exists()
+
+    # a second approved draft keeps a backup of the first master
+    draft.write_text(MASTER.replace("GPA: 3.7/4.0", "GPA: 3.8/4.0"))
+    out = resume.build_master(approved=True)
+    assert "kept as" in out
+    assert list((home / "resume").glob("master.*.bak.tex"))
+
+
+@needs_tectonic
+def test_build_master_rejects_two_pages(home):
+    write_facts(home)
+    (home / "resume").mkdir()
+    long = MASTER.replace(r"\end{document}", "\\newpage x\n\\end{document}")
+    (home / "resume" / resume.DRAFT_NAME).write_text(long)
+    out = resume.build_master(approved=True)
+    assert "2 pages" in out and "Not saved" in out
+    assert not (home / "resume" / "master.tex").exists()
+
+
+@needs_tectonic
+def test_build_job_end_to_end(home):
+    write_facts(home)
+    (home / "resume").mkdir()
+    (home / "resume" / "master.tex").write_text(MASTER)
+    jd = home / "jobs" / "examplecorp__1"
+    jd.mkdir(parents=True)
+    (jd / "resume.tex").write_text(MASTER.replace(PROJ_B2, ""))
+    out = resume.build_job("examplecorp__1")
+    assert "Fact-check passed" in out and "(1 page)" in out
+    assert (jd / "Your_Name_Resume.pdf").exists() is False   # placeholder name -> generic file name
+    assert (jd / "Resume.pdf").exists()
+
+    (jd / "resume.tex").write_text(MASTER.replace("12 internal", "120 internal"))
+    out = resume.build_job("examplecorp__1")
+    assert "FAILED" in out and "No PDF built" in out
+
+
+def test_build_job_without_master(home):
+    write_facts(home)
+    assert "init" in resume.build_job("examplecorp__1")
+
+
+# ---------------------------------------------------------------- extraction
+def test_extract_docx(home):
+    import docx
+
+    d = docx.Document()
+    d.add_heading("Experience", level=1)
+    d.add_paragraph("Built a thing", style="List Bullet")
+    t = d.add_table(rows=1, cols=2)
+    t.cell(0, 0).text, t.cell(0, 1).text = "Python", "Go"
+    p = home / "cv.docx"
+    d.save(p)
+    out = resume.extract_text(str(p))
+    assert "## Experience" in out and "- Built a thing" in out and "Python | Go" in out
+
+
+def test_extract_pdf_points_to_read_tool(home):
+    (home / "cv.pdf").write_bytes(b"%PDF-1.4")
+    assert "Read tool" in resume.extract_text(str(home / "cv.pdf"))
+
+
+def test_extract_tex_and_missing(home):
+    (home / "cv.tex").write_text("hello")
+    assert resume.extract_text("cv.tex") == "hello"
+    assert resume.extract_text("nope.docx").startswith("ERROR")
