@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "job-pilot": {
+      "command": "uv",
+      "args": ["run", "--directory", "${CLAUDE_PLUGIN_ROOT}/server", "job-pilot-mcp"],
+      "env": {
+        "JOB_PILOT_HOME": "${user_config.job_pilot_home}",
+        "PILOTFISH_UPLOAD_DIR": "${user_config.job_pilot_home}/upload"
+      }
+    },
+    "pilotfish": {
+      "command": "npx",
+      "args": ["-y", "@gaiventures/pilotfish-mcp@^0.1.142"],
+      "env": {
+        "PILOTFISH_UPLOAD_DIR": "${user_config.job_pilot_home}/upload"
+      }
+    }
+  }
+}

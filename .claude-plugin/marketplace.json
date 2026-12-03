@@ -1,0 +1,11 @@
+{
+  "name": "job-pilot",
+  "owner": { "name": "Yash Singhal" },
+  "plugins": [
+    {
+      "name": "job-pilot",
+      "source": "./",
+      "description": "Job search pipeline for Claude Code: find, triage, tailor a fact-checked resume, and apply with guardrails."
+    }
+  ]
+}

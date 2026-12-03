@@ -1,0 +1,41 @@
+# User data never belongs in this repo. It lives in your data folder
+# (JOB_PILOT_HOME, e.g. ~/job-pilot), but guard against stray copies anyway.
+facts.yaml
+targets.yaml
+tracker.csv
+tracker.csv.lock
+submissions.log
+submissions.log.lock
+jobs/
+resume/
+upload/
+memory/
+*.pdf
+!templates/*.pdf
+CLAUDE.md
+HANDOFF.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# LaTeX build artifacts
+.build/
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
