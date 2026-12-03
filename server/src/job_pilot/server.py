@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
+from . import doctor as doctor_mod
 from . import fetch, gate, resume, tracker, workspace
 from .config import ConfigError
 
@@ -77,6 +78,18 @@ def tracker_summary() -> str:
 
 
 # ---------------------------------------------------------------- setup and resume
+@tool
+def doctor() -> str:
+    """Check the setup: Python dependencies, tectonic, node/npx, the data folder and upload folder
+    (and that pilotfish's PILOTFISH_UPLOAD_DIR matches), facts.yaml completeness, targets.yaml and
+    the tracker. Prints [ok]/[warn]/[FAIL] lines with fixes. Does not check that the pilotfish tools
+    are reachable: look for them in the session's tool list."""
+    try:
+        return doctor_mod.run()
+    except Exception as e:  # doctor must always answer
+        return _err(e)
+
+
 @tool
 def init_workspace() -> str:
     """Create the data folder (JOB_PILOT_HOME, default ~/job-pilot) with jobs/, resume/, upload/,

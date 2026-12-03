@@ -1,6 +1,11 @@
 {
   "name": "job-pilot",
-  "owner": { "name": "Yash Singhal" },
+  "owner": {
+    "name": "Yash Singhal"
+  },
+  "metadata": {
+    "description": "job-pilot: a guarded job-application pipeline for Claude Code."
+  },
   "plugins": [
     {
       "name": "job-pilot",
