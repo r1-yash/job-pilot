@@ -1,0 +1,79 @@
+# targets.yaml: where job-pilot looks for jobs and which ones it keeps.
+# /job-pilot:job-search init creates your copy in the data folder (~/job-pilot/targets.yaml).
+# Only public company career boards are used. Never LinkedIn.
+#
+# To add a company, open its careers page and look at the job board URL:
+#   job-boards.greenhouse.io/<slug>          -> ats: greenhouse
+#   jobs.lever.co/<slug>                     -> ats: lever
+#   jobs.ashbyhq.com/<slug>                  -> ats: ashby
+#   jobs.smartrecruiters.com/<slug>          -> ats: smartrecruiters
+#   apply.workable.com/<slug>                -> ats: workable
+#   <tenant>.<wdN>.myworkdayjobs.com/<site>  -> ats: workday, slug: "<tenant>|<wdN>|<site>"
+#                                               (applying on Workday needs an account: you create it)
+# Check a slug with: fetch_jobs(company="<slug>", dry_run=true)
+
+companies:
+  # Placeholders: replace with real companies you want to watch.
+  - {name: Example Corp,     ats: greenhouse, slug: examplecorp}
+  - {name: Sample Labs,      ats: lever,      slug: samplelabs}
+  - {name: Placeholder Inc,  ats: ashby,      slug: placeholderinc}
+
+filters:
+  # ---------------------------------------------------------------- location
+  # A job is kept if ANY of these holds:
+  #   1. any_location is true
+  #   2. its location mentions one of home_locations, or the home_country name
+  #   3. it is remote, allow_remote is true, and it either names one of remote_ok
+  #      or names no place at all (plain "Remote")
+  # Everything else is dropped.
+  home_country:
+    code: US                 # ISO 3166-1 alpha-2; also used for SmartRecruiters' country filter
+    name: United States      # as the boards spell it; also used for Workday's country facet
+  home_locations:            # cities/regions you can work in on-site (whole-word, case-insensitive)
+    - New York
+    - San Francisco
+    - Austin
+  allow_remote: true
+  remote_ok:                 # remote roles open to you
+    - anywhere
+    - worldwide
+    - global
+    - united states
+    - usa
+  any_location: false
+
+  # ---------------------------------------------------------------- title
+  # Title must contain at least one of title_include (whole word, case-insensitive).
+  # Leave it empty to keep every title. Triage judges level and years of experience;
+  # title_exclude is only a cheap first cut.
+  title_include:
+    - engineer
+    - engineering
+    - developer
+    - software
+    - backend
+    - full stack
+    - data
+  title_exclude:
+    # seniority (remove these if you are senior)
+    - senior
+    - sr
+    - staff
+    - principal
+    - lead
+    - manager
+    - director
+    - head
+    - vp
+    # roles you don't want
+    - recruiter
+    - sales
+    - account executive
+    - marketing
+    - legal
+
+  # ---------------------------------------------------------------- Workday only
+  # Big Workday tenants list thousands of jobs. Search only these terms (empty = one plain search).
+  # Example for early-career searches: [intern, graduate, new grad, entry level, associate]
+  workday_search_terms: []
+  workday_max_per_term: 100

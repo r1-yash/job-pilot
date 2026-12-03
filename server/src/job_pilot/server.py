@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
-from . import tracker
+from . import fetch, tracker
 from .config import ConfigError
 
 mcp = MCPServer("job-pilot")
@@ -12,6 +12,26 @@ tool = mcp.tool(structured_output=False)
 
 def _err(e: Exception) -> str:
     return f"ERROR: {e}"
+
+
+# ---------------------------------------------------------------- fetch
+@tool
+def fetch_jobs(company: str | None = None, limit: int = 0, dry_run: bool = False) -> str:
+    """Pull new postings from the public career boards listed in targets.yaml.
+
+    Applies the title and location filters, skips jobs already tracked, and writes each new job to
+    jobs/<job_id>/ (jd.md, meta.json) plus a tracker row with status=found. Returns a per-company
+    summary; a company that errors probably has a changed slug.
+
+    Args:
+        company: only this company (slug or name; comma-separate several).
+        limit: at most this many NEW jobs per company (0 = no limit).
+        dry_run: list what would be added without writing anything.
+    """
+    try:
+        return fetch.run(company, limit, dry_run)
+    except (tracker.TrackerError, ConfigError) as e:
+        return _err(e)
 
 
 # ---------------------------------------------------------------- tracker
