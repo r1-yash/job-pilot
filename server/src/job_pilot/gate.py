@@ -1,0 +1,176 @@
+"""Submission guardrails, the submissions log, and staging the upload folder.
+
+submit_check enforces facts.yaml apply_policy and the upload folder:
+  - auto_submit is true (only the user turns it on)
+  - verdict is only_verdict (default apply), status is prepared or filled
+  - under daily_submit_cap (if set), not on hold, not already in submissions.log
+  - upload/ holds exactly one file, byte-identical to this job's tailored PDF
+"Every field was answered from facts.yaml" can't be checked by code: the skill enforces it.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import filecmp
+import shutil
+from pathlib import Path
+
+from . import config, paths, resume, tracker
+
+
+def today() -> str:
+    return dt.date.today().isoformat()
+
+
+# ---------------------------------------------------------------- submissions.log
+def _read_log(path: Path) -> list[list[str]]:
+    if not path.exists():
+        return []
+    return [l.split("\t") for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def logged_entries(policy: dict) -> list[list[str]]:
+    path = paths.submissions_log_path(policy)
+    with tracker.locked(path):
+        return _read_log(path)
+
+
+def submitted_today(entries: list[list[str]]) -> int:
+    t = today()
+    return sum(1 for l in entries if l and l[0] == t)
+
+
+def is_logged(entries: list[list[str]], job_id: str) -> bool:
+    return any(len(l) > 1 and l[1] == job_id for l in entries)
+
+
+# ---------------------------------------------------------------- job PDF and upload folder
+def job_pdf(job_id: str, facts: dict) -> Path | None:
+    d = paths.job_dir(job_id)
+    preferred = d / resume.pdf_name(facts)
+    if preferred.exists():
+        return preferred
+    pdfs = sorted(d.glob("*Resume.pdf")) if d.exists() else []
+    return pdfs[0] if len(pdfs) == 1 else None
+
+
+def upload_problem(job_id: str, facts: dict) -> str | None:
+    up = paths.upload_dir()
+    pdf = job_pdf(job_id, facts)
+    if pdf is None:
+        return f"no tailored PDF in jobs/{job_id}/ (run build_resume)"
+    if not up.is_dir():
+        return f"upload folder {up} is missing (run init_workspace, then reconnect pilotfish)"
+    files = [p for p in up.iterdir() if not p.name.startswith(".")]
+    if len(files) != 1:
+        return f"upload folder must hold exactly this job's PDF, it holds {len(files)} file(s) (run stage_upload)"
+    if files[0].name != pdf.name or not filecmp.cmp(files[0], pdf, shallow=False):
+        return "the file in the upload folder is not this job's PDF (run stage_upload)"
+    return None
+
+
+def stage_upload(job_id: str) -> str:
+    """Empty the upload folder and copy in only this job's PDF, after re-checking it."""
+    facts = config.facts()
+    up = paths.upload_dir()
+    home = paths.home()
+    user_home = Path.home().resolve()
+    if up in (home, user_home) or up in home.parents or up in user_home.parents:
+        return f"ERROR: refusing to empty {up}: the upload folder must be a dedicated folder such as {home / 'upload'}."
+    if not up.is_dir():
+        return (f"ERROR: upload folder {up} is missing. Run init_workspace, then ask the user to "
+                "reconnect pilotfish (/mcp).")
+    tex = paths.job_dir(job_id) / "resume.tex"
+    pdf = job_pdf(job_id, facts)
+    if pdf is None or not tex.exists():
+        return f"ERROR: jobs/{job_id}/ has no tailored resume.tex and PDF. Run prepare (build_resume) first."
+    if tex.stat().st_mtime > pdf.stat().st_mtime:
+        return f"ERROR: {tex.name} changed after {pdf.name} was built. Run build_resume({job_id!r}) again."
+    master = resume.master_path(facts)
+    if not master.exists():
+        return f"ERROR: master resume {master} not found."
+    res = resume.check(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"),
+                       resume.facts_dump(facts), resume.protected_sections(facts))
+    if not res.ok:
+        return "ERROR: the tailored resume no longer passes the fact-check:\n" + "\n".join(res.errors)
+
+    with tracker.locked(up):
+        subdirs = [p for p in up.iterdir() if p.is_dir()]
+        if subdirs:
+            return f"ERROR: {up} contains folders ({', '.join(p.name for p in subdirs)}). Remove them by hand."
+        removed = [p.name for p in up.iterdir() if p.is_file()]
+        for name in removed:
+            (up / name).unlink()
+        shutil.copy2(pdf, up / pdf.name)
+    gone = f" Removed: {', '.join(removed)}." if removed else ""
+    return (f"Staged {pdf.name} for {job_id} in {up}.{gone}\n"
+            f"Attach it with browser_upload using the file name only: {pdf.name}")
+
+
+# ---------------------------------------------------------------- the gate
+def problems(policy: dict, row: dict | None, job_id: str, entries: list[list[str]]) -> list[str]:
+    out = []
+    if policy.get("auto_submit") is not True:
+        out.append("apply_policy.auto_submit is not true (only the user can turn it on)")
+    if row is None:
+        return out + [f"{job_id} not in tracker.csv"]
+    want = policy.get("only_verdict") or "apply"
+    if row["verdict"] != want:
+        out.append(f"verdict is {row['verdict']!r}, need {want!r}")
+    if row["status"] not in ("prepared", "filled"):
+        out.append(f"status is {row['status']!r}, need prepared or filled")
+    cap = policy.get("daily_submit_cap")
+    n = submitted_today(entries)
+    if cap is not None and n >= int(cap):
+        out.append(f"daily cap reached ({n}/{cap} today)")
+    if is_logged(entries, job_id):
+        out.append("already in submissions.log")
+    hold = policy.get("hold") or {}
+    if job_id in (hold.get("job_ids") or []):
+        out.append(f"job {job_id} is in apply_policy.hold.job_ids")
+    if row["company"] in (hold.get("companies") or []):
+        out.append(f"company {row['company']} is in apply_policy.hold.companies")
+    return out
+
+
+def _cap_text(policy: dict, entries) -> str:
+    return f"{submitted_today(entries)} today, cap {policy.get('daily_submit_cap') or 'none'}"
+
+
+def submit_check(job_id: str) -> str:
+    facts = config.facts()
+    policy = config.policy(facts)
+    entries = logged_entries(policy)
+    errs = problems(policy, tracker.get_row(job_id), job_id, entries)
+    up = upload_problem(job_id, facts)
+    if up:
+        errs.append(up)
+    if errs:
+        return "\n".join(f"BLOCK: {e}" for e in errs) + "\nDo NOT click submit. Stop before submit and hand over to the user."
+    return f"OK: {job_id} may be submitted ({_cap_text(policy, entries)})"
+
+
+def submit_next() -> str:
+    facts = config.facts()
+    policy = config.policy(facts)
+    entries = logged_entries(policy)
+    cands = [r for r in tracker.read_rows() if not problems(policy, r, r["job_id"], entries)]
+    cands.sort(key=lambda r: (r["status"] != "filled", -int(r["fit_score"] or 0)))
+    if not cands:
+        return f"NONE: no eligible job ({_cap_text(policy, entries)})"
+    r = cands[0]
+    return f"{r['job_id']}\t{r['status']}\t{r['fit_score']}\t{r['company']}\t{r['title']}"
+
+
+def submit_log(job_id: str) -> str:
+    policy = config.policy()
+    row = tracker.get_row(job_id)
+    if row is None:
+        return f"ERROR: {job_id} not in tracker.csv"
+    path = paths.submissions_log_path(policy)
+    with tracker.locked(path):
+        if is_logged(_read_log(path), job_id):
+            return f"already logged: {job_id}"
+        line = "\t".join([today(), job_id, row["company"], row["title"], row["url"]]).replace("\n", " ")
+        with path.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    return f"logged {job_id}"

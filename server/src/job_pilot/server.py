@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
-from . import fetch, resume, tracker, workspace
+from . import fetch, gate, resume, tracker, workspace
 from .config import ConfigError
 
 mcp = MCPServer("job-pilot")
@@ -128,6 +128,63 @@ def build_resume(job_id: str | None = None, check_only: bool = False, master: bo
             return "ERROR: give a job_id, or master=true."
         return resume.build_job(job_id, check_only)
     except (resume.ResumeError, ConfigError, ValueError) as e:
+        return _err(e)
+
+
+# ---------------------------------------------------------------- applying
+@tool
+def stage_upload(job_id: str) -> str:
+    """Empty the browser upload folder and copy in ONLY this job's tailored resume PDF.
+
+    Run before attaching the resume with pilotfish's browser_upload. Refuses if the PDF is missing,
+    older than its resume.tex, or the tailored resume no longer passes the fact-check.
+
+    Args:
+        job_id: the job being applied to.
+    """
+    try:
+        return gate.stage_upload(job_id)
+    except (ConfigError, resume.ResumeError, ValueError, OSError) as e:
+        return _err(e)
+
+
+@tool
+def submit_check(job_id: str) -> str:
+    """Run right before clicking submit. Prints OK only if every automatic guardrail passes:
+    auto_submit is true, verdict matches only_verdict, status is prepared/filled, under the daily
+    cap, not on hold, not already submitted, and the upload folder holds exactly this job's PDF.
+    Anything else prints BLOCK lines: then do not click submit; stop and hand over to the user.
+
+    Args:
+        job_id: the job about to be submitted.
+    """
+    try:
+        return gate.submit_check(job_id)
+    except (ConfigError, tracker.TrackerError, ValueError) as e:
+        return "BLOCK: " + str(e)
+
+
+@tool
+def submit_next() -> str:
+    """The next job eligible for auto-submit (filled first, then highest fit), as one tab-separated
+    line, or NONE if there is none or the daily cap is reached."""
+    try:
+        return gate.submit_next()
+    except (ConfigError, tracker.TrackerError) as e:
+        return _err(e)
+
+
+@tool
+def submit_log(job_id: str) -> str:
+    """Record a confirmed submission in submissions.log (exactly once per job; safe to repeat).
+    Call only after the confirmation page appeared, or after the user says they submitted it.
+
+    Args:
+        job_id: the submitted job.
+    """
+    try:
+        return gate.submit_log(job_id)
+    except (ConfigError, tracker.TrackerError) as e:
         return _err(e)
 
 

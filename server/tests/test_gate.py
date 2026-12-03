@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+import yaml
+
+from conftest import make_row
+from job_pilot import gate, paths, tracker
+
+MASTER = (paths.TEMPLATES / "resume_template.tex").read_text()
+JOB = "examplecorp__1"
+
+
+def write_policy(home, **policy):
+    base = {"auto_submit": True, "daily_submit_cap": 5, "only_verdict": "apply",
+            "submission_log": "submissions.log", "hold": {"companies": [], "job_ids": []}}
+    base.update(policy)
+    facts = {"profile": {"name": "Your Name"}, "apply_policy": base}
+    (home / "facts.yaml").write_text(yaml.safe_dump(facts))
+
+
+def prepared_job(home, job_id=JOB, pdf_bytes=b"%PDF-1.4 tailored", **row):
+    (home / "resume").mkdir(exist_ok=True)
+    (home / "resume" / "master.tex").write_text(MASTER)
+    d = home / "jobs" / job_id
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "resume.tex").write_text(MASTER)
+    pdf = d / "Resume.pdf"
+    pdf.write_bytes(pdf_bytes)
+    later = time.time() + 5
+    os.utime(pdf, (later, later))
+    tracker.append_new([make_row(job_id, **{"verdict": "apply", "fit_score": "80", "status": "prepared", **row})])
+    (home / "upload").mkdir(exist_ok=True)
+    return d
+
+
+@pytest.fixture
+def ready(home):
+    write_policy(home)
+    prepared_job(home)
+    assert gate.stage_upload(JOB).startswith("Staged")
+    return home
+
+
+# ---------------------------------------------------------------- submit_check rules
+def test_ok_when_everything_passes(ready):
+    assert gate.submit_check(JOB).startswith("OK")
+
+
+def test_auto_submit_defaults_to_blocked(ready):
+    write_policy(ready, auto_submit=False)
+    assert "auto_submit is not true" in gate.submit_check(JOB)
+    write_policy(ready)
+    facts = yaml.safe_load((ready / "facts.yaml").read_text())
+    del facts["apply_policy"]["auto_submit"]
+    (ready / "facts.yaml").write_text(yaml.safe_dump(facts))
+    assert "auto_submit is not true" in gate.submit_check(JOB)
+
+
+def test_template_policy_is_off():
+    facts = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
+    assert facts["apply_policy"]["auto_submit"] is False
+
+
+@pytest.mark.parametrize("fields,msg", [
+    ({"verdict": "stretch"}, "verdict is 'stretch'"),
+    ({"status": "triaged"}, "status is 'triaged'"),
+    ({"status": "submitted"}, "status is 'submitted'"),
+])
+def test_row_rules(ready, fields, msg):
+    tracker.update(JOB, fields)
+    out = gate.submit_check(JOB)
+    assert out.startswith("BLOCK") and msg in out
+
+
+def test_unknown_job_blocked(ready):
+    assert "not in tracker.csv" in gate.submit_check("nope__1")
+
+
+def test_daily_cap(ready):
+    write_policy(ready, daily_submit_cap=2)
+    log = ready / "submissions.log"
+    log.write_text(f"{gate.today()}\ta__1\tA\tT\tu\n{gate.today()}\tb__1\tB\tT\tu\n")
+    assert "daily cap reached (2/2 today)" in gate.submit_check(JOB)
+    log.write_text(f"2000-01-01\ta__1\tA\tT\tu\n{gate.today()}\tb__1\tB\tT\tu\n")
+    assert gate.submit_check(JOB).startswith("OK")
+    write_policy(ready, daily_submit_cap=None)
+    log.write_text("".join(f"{gate.today()}\tx__{i}\tX\tT\tu\n" for i in range(50)))
+    assert gate.submit_check(JOB).startswith("OK")
+
+
+def test_already_submitted(ready):
+    assert gate.submit_log(JOB) == f"logged {JOB}"
+    assert "already in submissions.log" in gate.submit_check(JOB)
+
+
+def test_hold_job_and_company(ready):
+    write_policy(ready, hold={"job_ids": [JOB], "companies": []})
+    assert "hold.job_ids" in gate.submit_check(JOB)
+    write_policy(ready, hold={"job_ids": [], "companies": ["Example Corp"]})
+    assert "hold.companies" in gate.submit_check(JOB)
+
+
+def test_upload_must_hold_exactly_this_pdf(ready):
+    (ready / "upload" / "other.pdf").write_bytes(b"x")
+    assert "exactly this job's PDF" in gate.submit_check(JOB)
+    (ready / "upload" / "other.pdf").unlink()
+    (ready / "upload" / "Resume.pdf").write_bytes(b"%PDF-1.4 a different resume")
+    assert "not this job's PDF" in gate.submit_check(JOB)
+
+
+def test_another_jobs_pdf_is_rejected(ready):
+    prepared_job(ready, "othercorp__2", pdf_bytes=b"%PDF-1.4 other job")
+    assert gate.stage_upload("othercorp__2").startswith("Staged")
+    assert "not this job's PDF" in gate.submit_check(JOB)
+
+
+# ---------------------------------------------------------------- submit_next
+def test_next_prefers_filled_then_fit(home):
+    write_policy(home)
+    for jid, status, fit in [("a__1", "prepared", "90"), ("b__1", "filled", "60"), ("c__1", "prepared", "70")]:
+        tracker.append_new([make_row(jid, verdict="apply", status=status, fit_score=fit)])
+    tracker.append_new([make_row("d__1", verdict="stretch", status="prepared", fit_score="99")])
+    assert gate.submit_next().startswith("b__1")
+    tracker.update("b__1", {"status": "submitted"})
+    assert gate.submit_next().startswith("a__1")
+
+
+def test_next_none_when_auto_submit_off(home):
+    write_policy(home, auto_submit=False)
+    tracker.append_new([make_row("a__1", verdict="apply", status="prepared")])
+    assert gate.submit_next().startswith("NONE")
+
+
+# ---------------------------------------------------------------- submit_log
+def test_log_exactly_once_under_concurrency(ready):
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        outs = list(pool.map(lambda _: gate.submit_log(JOB), range(20)))
+    assert outs.count(f"logged {JOB}") == 1
+    assert len((ready / "submissions.log").read_text().splitlines()) == 1
+
+
+def test_concurrent_distinct_logs_all_kept(home):
+    write_policy(home)
+    ids = [f"examplecorp__{i}" for i in range(20)]
+    tracker.append_new([make_row(j) for j in ids])
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        list(pool.map(gate.submit_log, ids))
+    lines = (home / "submissions.log").read_text().splitlines()
+    assert sorted(l.split("\t")[1] for l in lines) == sorted(ids)
+
+
+# ---------------------------------------------------------------- stage_upload
+def test_stage_upload_empties_folder_and_copies_only_this_pdf(home):
+    write_policy(home)
+    d = prepared_job(home)
+    (home / "upload" / "old_resume.pdf").write_bytes(b"old")
+    (home / "upload" / "notes.txt").write_text("x")
+    out = gate.stage_upload(JOB)
+    assert "Removed" in out and "Resume.pdf" in out
+    assert sorted(p.name for p in (home / "upload").iterdir()) == ["Resume.pdf"]
+    assert (home / "upload" / "Resume.pdf").read_bytes() == (d / "Resume.pdf").read_bytes()
+
+
+def test_stage_upload_refuses_stale_pdf(home):
+    write_policy(home)
+    d = prepared_job(home)
+    later = time.time() + 60
+    os.utime(d / "resume.tex", (later, later))
+    assert "changed after" in gate.stage_upload(JOB)
+
+
+def test_stage_upload_refuses_failed_fact_check(home):
+    write_policy(home)
+    d = prepared_job(home)
+    (d / "resume.tex").write_text(MASTER.replace("12 internal", "99 internal"))
+    later = time.time() + 60
+    os.utime(d / "Resume.pdf", (later, later))
+    out = gate.stage_upload(JOB)
+    assert "fact-check" in out and "99" in out
+
+
+def test_stage_upload_needs_folder_and_pdf(home):
+    write_policy(home)
+    tracker.append_new([make_row(JOB)])
+    (home / "upload").mkdir()
+    assert "no tailored" in gate.stage_upload(JOB)
+    (home / "upload").rmdir()
+    assert "missing" in gate.stage_upload(JOB)
+
+
+def test_stage_upload_refuses_dangerous_upload_dir(home, monkeypatch):
+    write_policy(home)
+    prepared_job(home)
+    monkeypatch.setenv("PILOTFISH_UPLOAD_DIR", str(home))
+    assert "refusing" in gate.stage_upload(JOB)
+    assert (home / "facts.yaml").exists()
+
+
+def test_stage_upload_refuses_subfolders(home):
+    write_policy(home)
+    prepared_job(home)
+    (home / "upload" / "keep").mkdir()
+    assert "contains folders" in gate.stage_upload(JOB)
