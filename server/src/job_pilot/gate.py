@@ -88,8 +88,7 @@ def stage_upload(job_id: str) -> str:
     master = resume.master_path(facts)
     if not master.exists():
         return f"ERROR: master resume {master} not found."
-    res = resume.check(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"),
-                       resume.facts_dump(facts), resume.protected_sections(facts))
+    res = resume.check_against_master(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"), facts)
     if not res.ok:
         return "ERROR: the tailored resume no longer passes the fact-check:\n" + "\n".join(res.errors)
 

@@ -131,8 +131,18 @@ def is_term(tok: str) -> bool:
     return bool(re.search(r"[A-Z0-9+#]", tok[1:] if tok else "") or re.search(r"[0-9+#./]", tok))
 
 
+# Only these parts of facts.yaml describe the candidate. Preferences and policy (target_levels,
+# not_roles, not_skills, answers, apply_policy, ...) must never widen what a resume may claim.
+RESUME_FACT_KEYS = ("profile", "education", "experience", "projects", "skills", "achievements", "notes")
+
+
 def facts_dump(facts: dict | None) -> str:
-    return yaml.safe_dump(facts or {}, allow_unicode=True)
+    facts = facts or {}
+    return yaml.safe_dump({k: facts[k] for k in RESUME_FACT_KEYS if k in facts}, allow_unicode=True)
+
+
+def not_skills(facts: dict) -> list[str]:
+    return [str(x).strip() for x in facts.get("not_skills") or [] if str(x).strip()]
 
 
 # ---------------------------------------------------------------- check
@@ -147,8 +157,9 @@ class CheckResult:
 
 
 def check(master: str, tailored: str, facts_text: str = "",
-          protected: list[str] | None = None) -> CheckResult:
-    """Compare a tailored resume's LaTeX source with the master's."""
+          protected: list[str] | None = None, forbidden: list[str] | None = None) -> CheckResult:
+    """Compare a tailored resume's LaTeX source with the master's.
+    `forbidden` = facts.yaml not_skills: an error if one appears and isn't already in the master."""
     res = CheckResult()
     protected = protected if protected is not None else ["EDUCATION"]
     mb, tb = body(master), body(tailored)
@@ -203,9 +214,22 @@ def check(master: str, tailored: str, facts_text: str = "",
         res.errors.append(f"Claim word '{tok}' is not in the master. Leadership/scale/impact claims can't be added.")
     for t in sorted(new_terms):
         res.errors.append(f"Term '{t}' is not in the master resume or facts.yaml (possible invented skill)")
+    master_plain = plain(mb)
+    for term in forbidden or []:
+        pat = re.compile(rf"(?<![A-Za-z0-9]){re.escape(term)}(?![A-Za-z0-9+#])", re.I)
+        if pat.search(new_plain):
+            if pat.search(master_plain):
+                res.warnings.append(f"'{term}' is in not_skills but also in the master resume: ask the user which is right")
+            else:
+                res.errors.append(f"'{term}' is in facts.yaml not_skills: the candidate does not have it")
     if new_words:
         res.warnings.append("New wording to review: " + ", ".join(sorted(new_words)))
     return res
+
+
+def check_against_master(master_text: str, tailored_text: str, facts: dict) -> CheckResult:
+    """The check every tailored resume goes through, with the user's settings from facts.yaml."""
+    return check(master_text, tailored_text, facts_dump(facts), protected_sections(facts), not_skills(facts))
 
 
 # ---------------------------------------------------------------- build
@@ -272,8 +296,7 @@ def build_job(job_id: str, check_only: bool = False) -> str:
     tex = paths.job_dir(job_id) / "resume.tex"
     if not tex.exists():
         return f"ERROR: {tex} not found. Write the tailored copy of the master there first."
-    res = check(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"),
-                facts_dump(facts), protected_sections(facts))
+    res = check_against_master(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"), facts)
     out = [f"WARN  {w}" for w in res.warnings] + [f"ERROR {e}" for e in res.errors]
     if res.errors:
         out.append(f"\nFact-check FAILED ({len(res.errors)} error(s)). No PDF built. Fix the .tex, never the checker.")

@@ -70,6 +70,36 @@ def test_new_term_allowed_when_in_facts():
     assert r.ok, r.errors
 
 
+def test_not_skills_never_widen_the_vocabulary():
+    facts = {"not_skills": ["Kubernetes"], "target_levels": ["senior"], "not_roles": ["lead"],
+             "apply_policy": {"daily_submit_cap": 77}, "max_years_required": 3}
+    t = MASTER.replace("Git, Docker, PostgreSQL", "Git, Docker, Kubernetes, PostgreSQL")
+    t = t.replace(r"\item Built a REST API", r"\item As a senior engineer, built a REST API")
+    t = t.replace("12 internal dashboards", "77 internal dashboards")
+    r = resume.check_against_master(MASTER, t, facts)
+    assert any("not_skills" in e and "Kubernetes" in e for e in r.errors)
+    assert any("Claim word 'senior'" in e for e in r.errors)
+    assert any("Number '77'" in e for e in r.errors)
+
+
+def test_not_skills_whole_word_only():
+    facts = {"not_skills": ["Java"]}
+    t = MASTER.replace("Python, Go, SQL", "Python, Go, SQL, JavaScript")
+    r = resume.check_against_master(MASTER, t, {**facts, "skills": {"languages": ["JavaScript"]}})
+    assert r.ok, r.errors
+
+
+def test_not_skill_already_in_master_is_a_warning():
+    r = resume.check_against_master(MASTER, MASTER, {"not_skills": ["Docker"]})
+    assert r.ok and any("not_skills" in w for w in r.warnings)
+
+
+def test_notes_do_widen_the_vocabulary():
+    t = MASTER.replace("Git, Docker, PostgreSQL", "Git, Docker, Redis, PostgreSQL")
+    assert not resume.check_against_master(MASTER, t, {}).ok
+    assert resume.check_against_master(MASTER, t, {"notes": ["Used Redis at Example Corp (confirmed 2026-01-15)"]}).ok
+
+
 def test_rejects_claim_word():
     r = chk(MASTER.replace(r"\item Built a REST API", r"\item Led a team that built a REST API"))
     assert any("Claim word 'Led'" in e for e in r.errors)

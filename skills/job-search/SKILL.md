@@ -233,6 +233,8 @@ The deliverable is always the PDF. Never hand the user markdown or `.tex` as the
 
 Only for jobs with `status=prepared` (or `filled`, to resume). The browser is pilotfish. It uploads only files sitting directly in the data folder's `upload/`.
 
+Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__browser_*`. Another pilotfish (a separate MCP server or a claude.ai connector) uploads from a different folder that doesn't hold the staged PDF. If the plugin's tools are missing, run `doctor` mode instead of switching to another browser.
+
 1. **Check the posting is still open.** Open the job's `url` from `meta.json`. If the page says the role is closed or filled, call `tracker_set` with `{"status": "skipped", "notes": "Closed: ..."}` and stop.
 2. **Stage the resume.** Call `stage_upload job_id=<job_id>`. Never copy files into `upload/` yourself. If it errors (stale PDF, failed fact-check), go back to `prepare`.
 3. **Open the application form.** Greenhouse boards embedded on company sites can redirect, so use the direct board URL when it works:

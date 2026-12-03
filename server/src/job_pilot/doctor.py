@@ -31,7 +31,7 @@ def tectonic_hint() -> str:
     if s == "Darwin":
         return "brew install tectonic"
     if s == "Windows":
-        return "winget install TectonicTypesetting.Tectonic  (or: scoop install tectonic)"
+        return "see https://tectonic-typesetting.github.io/en-US/install.html (or use WSL)"
     return ("curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh  "
             "(then move ./tectonic onto your PATH), or your distro/conda package")
 
@@ -99,6 +99,9 @@ def run() -> str:
     home = paths.home()
     if not raw or "${" in raw:
         warn.append(f"JOB_PILOT_HOME is not set (plugin option job_pilot_home); using the default {home}")
+    elif not (raw.startswith("~") or os.path.isabs(os.path.expandvars(raw))):
+        warn.append(f"job_pilot_home is a relative path ({raw}); use an absolute path or ~/... so both "
+                    "MCP servers resolve the same folder")
     if home.is_dir():
         ok.append(f"data folder: {home}")
     else:

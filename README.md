@@ -17,7 +17,9 @@ You need [Claude Code](https://docs.claude.com/en/docs/claude-code), plus:
 |---|---|---|---|---|
 | [uv](https://docs.astral.sh/uv/) | runs the Python MCP server | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `winget install astral-sh.uv` |
 | [Node.js](https://nodejs.org) 18+ | runs the pilotfish browser | `brew install node` | your package manager or nodejs.org | `winget install OpenJS.NodeJS.LTS` |
-| [tectonic](https://tectonic-typesetting.github.io) | compiles resume PDFs | `brew install tectonic` | `curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net \| sh` (then put `tectonic` on your PATH) | `winget install TectonicTypesetting.Tectonic` |
+| [tectonic](https://tectonic-typesetting.github.io) | compiles resume PDFs | `brew install tectonic` | `curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net \| sh` (then put `tectonic` on your PATH) | see the [install guide](https://tectonic-typesetting.github.io/en-US/install.html) |
+
+On Windows, WSL is the tested path. Native Windows may fail to start npx-based MCP servers such as pilotfish; `/job-pilot:job-search doctor` shows whether the browser tools are available.
 
 Then, inside Claude Code:
 
