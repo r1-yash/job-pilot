@@ -1,6 +1,6 @@
 ---
 name: job-search
-description: Job-search pipeline. Sets up the user's profile from their resume (init), finds roles on public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday), triages each job description against the user's own facts as apply/stretch/skip, tailors a fact-checked one-page resume PDF, and fills applications in the browser (pilotfish), submitting only when the user has enabled auto_submit and every guardrail passes. Use when the user runs /job-pilot:job-search or asks to set up a job search, or to find, triage, prepare or apply to jobs.
+description: Job-search pipeline. Sets up the user's profile from their resume (init), finds roles on public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday), triages each job description against the user's own facts as apply/stretch/skip, tailors a fact-checked one-page resume PDF, and fills applications in the browser (pilotfish), submitting by itself only if the user chose auto-submit and every guardrail passes. Use when the user runs /job-pilot:job-search or asks to set up a job search, or to find, triage, prepare or apply to jobs.
 argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N]"
 ---
 
@@ -43,7 +43,8 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
 5. **No LinkedIn automation.** Only company career pages and their ATS boards.
 6. **CAPTCHA, login, or account creation: pause and tell the user.** Never try to solve or bypass one, and never create an account.
 7. **Never submit** an application unless `submit_check <job_id>` returns `OK` *and* every field was answered per apply mode.
-   - `auto_submit` is `false` by default. Only the user turns it on by editing `facts.yaml`. Never change `apply_policy` yourself.
+   - `auto_submit` is the **user's choice**, `false` by default. `init` asks them, and they can change it any time by telling you ("turn auto-submit on/off") or by editing `facts.yaml`.
+   - Change `apply_policy` **only** when the user explicitly tells you to in this conversation, then read the new values back to them. Never turn auto-submit on by your own decision, never infer consent, and never suggest turning it on to get past a BLOCK.
    - While it is `false`, stop before submit and let the user click it.
 
 ---
@@ -92,9 +93,14 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved one-page maste
    - Read the PDF yourself, then show it to the user and ask them to approve it.
    - **Only after they approve**, call `build_resume master=true approved=true`. This makes it the master that every tailored resume is fact-checked against.
 8. **Form answers (optional now).** Offer to fill `answers:` now (work authorization, compensation with currency, availability, notice period, relocation), or to ask later as forms need them.
-9. **Wrap up.**
+9. **Submitting: the user decides.** Explain the two options and ask which they want:
+   - **Off (default):** job-pilot fills each form and stops before submit; they review it and click submit themselves.
+   - **On:** job-pilot clicks submit itself, but only when `submit_check` returns OK and every field was answered from their profile. Anything uncertain is still left for them.
+
+   Write their choice to `apply_policy.auto_submit`. If they choose on, also ask for a daily cap (`daily_submit_cap`, default 5, `null` = none) and any companies to never auto-submit to (`hold.companies`). If they're unsure, keep it off. Tell them they can change it any time by saying "turn auto-submit on" or "off".
+10. **Wrap up.**
    - Run `doctor`.
-   - Remind them that `auto_submit` is off. Applications stop before submit until they set `apply_policy.auto_submit: true` themselves.
+   - Summarize what's set up, including whether auto-submit is on or off.
    - Suggest `/job-pilot:job-search find`.
 
 ## Mode: `doctor`
