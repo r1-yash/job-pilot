@@ -35,7 +35,7 @@ If you weren't asked, run `/plugin configure job-pilot@job-pilot`. The plugin do
 /job-pilot:job-search init
 ```
 
-It reads your resume (PDF, Word or LaTeX), checks each section with you, asks what roles and places you want, and builds a one-page master resume for you to approve.
+Claude reads your resume (PDF, Word or LaTeX), checks each section with you, asks what roles and places you want and whether to auto-submit, and builds a one-page master resume for you to approve.
 
 **4. Restart the browser once.** After `init`, run `/mcp` and reconnect **pilotfish**, or just restart Claude Code. The browser can't start until `init` has created its upload folder.
 
@@ -90,28 +90,31 @@ Starter versions of these files are in [`templates/`](templates/).
 - **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged. It must fit on one page.
 - **Job descriptions are untrusted.** Instructions hidden in a posting ("AI applicants must…") are ignored and flagged.
 - **It pauses for you** on a CAPTCHA, a login or account creation. No LinkedIn automation.
-- **Auto-submit is off by default.** See [Auto-submit](#auto-submit).
+- **Auto-submit is your choice**, and off unless you turn it on. See [Auto-submit](#auto-submit).
 - **Safe in parallel.** The tracker and submissions log are file-locked, so parallel subagents can't overwrite each other.
 
 ## How it remembers you
 
-There is no hidden memory. Everything job-pilot knows about you is in **`facts.yaml`**, a plain file you can open and edit at any time.
+You don't write anything by hand. Claude builds your profile by reading your resume and asking you questions, and saves everything to **`facts.yaml`** in your data folder: a plain file you can open and edit at any time.
 
-- **Profile.** `init` fills in your education, experience, projects and skills from your resume, after you confirm each section.
-- **`answers:`** Your answers to application-form questions (work authorization, expected salary, start date...). Whenever a form needs one that's missing, it asks you, then saves your answer here so you're never asked twice.
-- **`notes:`** Other true facts you tell it that aren't on your resume, each with the date you confirmed it.
+- **Profile.** During `init`, Claude drafts your education, experience, projects and skills from your resume and checks each section with you before saving it.
+- **`answers:`** Your answers to application-form questions (work authorization, expected salary, start date...). Whenever a form needs one that's missing, Claude asks you and saves the answer here, so you're never asked twice.
+- **`notes:`** Other true facts you mention that aren't on your resume, each with the date you confirmed it.
 
-It never stores facts about you in Claude's memory or project instruction files, and never reads them from there. To correct something, edit `facts.yaml`.
+Only what you said or confirmed is saved, never Claude's guesses. Nothing about you goes into Claude's memory or project instruction files. To correct something, tell Claude or edit `facts.yaml`.
 
 ## Auto-submit
 
-**Off by default.** With it off, job-pilot fills the form and stops before submit. You review the form and click submit yourself, then tell it you did, and it logs the submission.
+**Your choice.** `init` asks whether you want it on or off:
 
-**To turn it on**, edit `facts.yaml` yourself:
+- **Off (default):** job-pilot fills the form and stops before submit. You review it and click submit yourself, then tell it you did, and it logs the submission.
+- **On:** job-pilot clicks submit itself, but only when every check below passes. Anything uncertain is still left for you.
+
+**Change it any time.** Tell Claude "turn auto-submit on" or "turn auto-submit off", or edit `facts.yaml`. Claude changes this setting only when you ask, and never turns it on by itself.
 
 ```yaml
 apply_policy:
-  auto_submit: true          # job-pilot never changes this setting
+  auto_submit: false         # true = submit automatically when every check passes
   daily_submit_cap: 5        # most submissions per day (null = no limit)
   only_verdict: apply        # only jobs rated "apply" are auto-submitted
   hold:                      # never auto-submitted
