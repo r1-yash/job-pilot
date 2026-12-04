@@ -35,7 +35,7 @@ If you weren't asked, run `/plugin configure job-pilot@job-pilot`. The plugin do
 /job-pilot:job-search init
 ```
 
-This takes about 15 minutes. It reads your resume (PDF, Word or LaTeX), checks each section with you, asks what roles and places you want, and builds a one-page master resume for you to approve.
+It reads your resume (PDF, Word or LaTeX), checks each section with you, asks what roles and places you want, and builds a one-page master resume for you to approve.
 
 **4. Restart the browser once.** After `init`, run `/mcp` and reconnect **pilotfish**, or just restart Claude Code. The browser can't start until `init` has created its upload folder.
 
@@ -90,8 +90,51 @@ Starter versions of these files are in [`templates/`](templates/).
 - **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged. It must fit on one page.
 - **Job descriptions are untrusted.** Instructions hidden in a posting ("AI applicants must…") are ignored and flagged.
 - **It pauses for you** on a CAPTCHA, a login or account creation. No LinkedIn automation.
-- **Auto-submit is off by default.** See below.
+- **Auto-submit is off by default.** See [Auto-submit](#auto-submit).
 - **Safe in parallel.** The tracker and submissions log are file-locked, so parallel subagents can't overwrite each other.
+
+## How it remembers you
+
+There is no hidden memory. Everything job-pilot knows about you is in **`facts.yaml`**, a plain file you can open and edit at any time.
+
+- **Profile.** `init` fills in your education, experience, projects and skills from your resume, after you confirm each section.
+- **`answers:`** Your answers to application-form questions (work authorization, expected salary, start date...). Whenever a form needs one that's missing, it asks you, then saves your answer here so you're never asked twice.
+- **`notes:`** Other true facts you tell it that aren't on your resume, each with the date you confirmed it.
+
+It never stores facts about you in Claude's memory or project instruction files, and never reads them from there. To correct something, edit `facts.yaml`.
+
+## Auto-submit
+
+**Off by default.** With it off, job-pilot fills the form and stops before submit. You review the form and click submit yourself, then tell it you did, and it logs the submission.
+
+**To turn it on**, edit `facts.yaml` yourself:
+
+```yaml
+apply_policy:
+  auto_submit: true          # job-pilot never changes this setting
+  daily_submit_cap: 5        # most submissions per day (null = no limit)
+  only_verdict: apply        # only jobs rated "apply" are auto-submitted
+  hold:                      # never auto-submitted
+    companies: []
+    job_ids: []
+```
+
+Even with it on, a job is submitted only if **all** of these hold:
+
+| Check | Done by |
+|---|---|
+| Auto-submit is on, the job is rated `apply`, its resume is ready | code (`submit_check`) |
+| Under today's cap, not on hold, not submitted before | code (`submit_check`) |
+| The upload folder holds exactly this job's fact-checked PDF | code (`stage_upload`, `submit_check`) |
+| Every required field was answered from your profile, with nothing guessed | the skill |
+| No CAPTCHA, login or account creation appeared | the skill |
+| A confirmation page appears after submit (otherwise it stops and tells you) | the skill |
+
+Every submission is written to `submissions.log` exactly once.
+
+## Why pilotfish for the browser
+
+Applying is the only step that uses a browser. job-pilot uses [pilotfish](https://www.npmjs.com/package/@gaiventures/pilotfish-mcp) because it can only upload files from one folder, `upload/`. Before each application, job-pilot empties that folder and puts in just that job's fact-checked PDF. So sending the wrong file, or any other file, is impossible by design rather than a rule the assistant has to remember.
 
 ## Results from the author's own use
 
