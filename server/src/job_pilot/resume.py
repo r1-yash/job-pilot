@@ -8,6 +8,8 @@ ERRORS (block the PDF):
   - a protected section (facts.yaml `resume_protected_sections`, default [EDUCATION]) differs
   - an \\entry (job) of a keep-all section (facts.yaml `resume_keep_entries`, default [EXPERIENCE])
     is missing or changed: jobs stay, only their bullets may be dropped
+  - a section named in either setting is missing from the master, or more than one section
+    matches it (EXPERIENCE also matches WORK EXPERIENCE etc., see SECTION_ALIASES)
   - more \\item bullets than the master
   - a number not present in the master or facts.yaml
   - a number moved into a bullet whose closest master bullet doesn't contain it
@@ -106,9 +108,46 @@ def plain(tex: str) -> str:
 def section(tex: str, name: str) -> str | None:
     """A section's content (comments stripped, whitespace normalized), or None if absent."""
     b = strip_comments(body(tex)) + "\\end{document}"
-    m = re.search(rf"\\section\*?\{{\s*{re.escape(name)}\s*\}}(.*?)(?=\\section\*?\{{|\\end\{{document\}})",
+    title = r"\s+".join(re.escape(w) for w in name.split())
+    m = re.search(rf"\\section\*?\{{\s*{title}\s*\}}(.*?)(?=\\section\*?\{{|\\end\{{document\}})",
                   b, re.S | re.I)
     return re.sub(r"\s+", " ", strip_comments(m.group(1))).strip() if m else None
+
+
+# Other titles a resume uses for the same section. Used only when the exact title is absent.
+SECTION_ALIASES = {
+    "EXPERIENCE": ("WORK EXPERIENCE", "PROFESSIONAL EXPERIENCE", "RELEVANT EXPERIENCE", "EMPLOYMENT",
+                   "EMPLOYMENT HISTORY", "WORK HISTORY", "INTERNSHIPS"),
+    "EDUCATION": ("ACADEMICS", "ACADEMIC BACKGROUND", "EDUCATIONAL QUALIFICATIONS", "EDUCATION AND QUALIFICATIONS"),
+}
+
+
+def section_titles(tex: str) -> list[str]:
+    """Every \\section title of the document, in order."""
+    try:
+        b = strip_comments(body(tex))
+    except ResumeError:
+        return []
+    return [" ".join(t.split()) for t in re.findall(r"\\section\*?\{([^}]*)\}", b)]
+
+
+def resolve_section(tex: str, name: str, setting: str) -> tuple[str | None, str | None]:
+    """(the title `name` stands for in tex, None) or (None, an error message).
+    An exact title (any case) wins. Otherwise exactly one alias must be present: a missing or
+    ambiguous section is an error, never a skipped check."""
+    titles = section_titles(tex)
+    by_upper = {t.upper(): t for t in titles}
+    if name.upper() in by_upper:
+        return by_upper[name.upper()], None
+    found = [by_upper[a] for a in SECTION_ALIASES.get(name.upper(), ()) if a in by_upper]
+    if len(found) == 1:
+        return found[0], None
+    if found:
+        return None, (f"`{setting}` names {name}, which could be any of these sections: {', '.join(found)}. "
+                      f"List the ones you mean in `{setting}` in facts.yaml.")
+    return None, (f"`{setting}` names {name}, but the master has no such section (it has: "
+                  f"{', '.join(titles) or 'none'}). Set `{setting}` in facts.yaml to the master's section "
+                  "title, or to [] if it has none.")
 
 
 def header(tex: str) -> str:
@@ -203,15 +242,21 @@ def check(master: str, tailored: str, facts_text: str = "",
     if header(tailored) != header(master):
         res.errors.append("Header (name/contacts, everything before the first \\section) differs from the master. It must be identical.")
     for name in protected:
-        ms, ts = section(master, name), section(tailored, name)
-        if ms is not None and ts != ms:
-            res.errors.append(f"{name} section differs from the master (or is missing). It must be identical.")
+        title, err = resolve_section(master, name, "resume_protected_sections")
+        if err:
+            res.errors.append(err)
+        elif section(tailored, title) != section(master, title):
+            res.errors.append(f"{title} section differs from the master (or is missing). It must be identical.")
 
     for name in keep_entries:
-        kept = entries(section(tailored, name))
-        for e in entries(section(master, name)):
+        title, err = resolve_section(master, name, "resume_keep_entries")
+        if err:
+            res.errors.append(err)
+            continue
+        kept = entries(section(tailored, title))
+        for e in entries(section(master, title)):
             if e not in kept:
-                res.errors.append(f"{name} entry \"{plain(e).strip()[:80]}\" is missing or changed. Every "
+                res.errors.append(f"{title} entry \"{plain(e).strip()[:80]}\" is missing or changed. Every "
                                   "entry of this section stays as it is in the master; drop bullets instead.")
 
     n_orig, n_new = len(items(mb)), len(items(tb))
@@ -374,9 +419,12 @@ def build_job(job_id: str, check_only: bool = False) -> str:
     return "\n".join(out)
 
 
-def validate_master_source(tex: str, keep: list[str] | None = None) -> list[str]:
-    """Structure the fact-checker relies on. `keep` = keep-entry sections (default EXPERIENCE): each one
-    the master has must write its jobs as \\entry, or the keep-every-job rule could not be checked."""
+def validate_master_source(tex: str, keep: list[str] | None = None,
+                           protected: list[str] | None = None) -> list[str]:
+    """Structure the fact-checker relies on. `keep` = keep-entry sections (default EXPERIENCE) and
+    `protected` = protected sections (default EDUCATION): each must exist in the master (an exact
+    title, or one alias), and each keep-entry section must write its jobs as \\entry. Otherwise the
+    checks on those sections could not run."""
     errs = []
     try:
         b = body(tex)
@@ -388,10 +436,16 @@ def validate_master_source(tex: str, keep: list[str] | None = None) -> list[str]
         errs.append("Empty header: put the name and contacts before the first \\section.")
     if not items(b):
         errs.append("No \\item bullets found inside itemize.")
+    for name in protected if protected is not None else ["EDUCATION"]:
+        _, err = resolve_section(tex, name, "resume_protected_sections")
+        if err:
+            errs.append(err)
     for name in keep if keep is not None else ["EXPERIENCE"]:
-        sec = section(tex, name)
-        if sec and not entries(sec):
-            errs.append(f"The {name} section has no \\entry{{Role}}{{Dates}}{{Organization}}{{Location}} lines. "
+        title, err = resolve_section(tex, name, "resume_keep_entries")
+        if err:
+            errs.append(err)
+        elif not entries(section(tex, title)):
+            errs.append(f"The {title} section has no \\entry{{Role}}{{Dates}}{{Organization}}{{Location}} lines. "
                         "Write each job with \\entry, as in the template.")
     return errs
 
@@ -408,7 +462,8 @@ def build_master(approved: bool = False) -> str:
     if not src.exists():
         return (f"ERROR: neither {draft} nor {master} exists. Write the converted resume to {draft} "
                 "first (start from the plugin's templates/resume_template.tex).")
-    problems = validate_master_source(src.read_text(encoding="utf-8"), keep_entry_sections(facts))
+    problems = validate_master_source(src.read_text(encoding="utf-8"), keep_entry_sections(facts),
+                                      protected_sections(facts))
     if problems:
         return "ERROR: " + " ".join(problems)
     pdf = src.with_suffix(".pdf")

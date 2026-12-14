@@ -96,6 +96,9 @@ notes: []
 
 # ---------------------------------------------------------------- resume
 resume_tex: resume/master.tex        # the approved master; tailored copies are checked against it
+# The two lists below name \section titles of the master. EXPERIENCE also matches one WORK EXPERIENCE,
+# PROFESSIONAL EXPERIENCE, INTERNSHIPS, ...; EDUCATION also matches ACADEMICS, ... A name with no
+# matching section is an error: use the master's real titles, or [] if it has no such section.
 resume_protected_sections: [EDUCATION]   # \section names that must stay identical when tailoring
 resume_keep_entries: [EXPERIENCE]        # sections whose every \entry (job) stays; only bullets are dropped
 

@@ -215,6 +215,48 @@ def test_keep_entries_setting_from_facts():
     assert not any("EXPERIENCE entry" in e for e in r.errors)
 
 
+
+def test_keep_entries_alias_work_experience():
+    """The default [EXPERIENCE] setting still guards a master titled WORK EXPERIENCE."""
+    master = TWO_JOBS.replace(r"\section{EXPERIENCE}", r"\section{WORK EXPERIENCE}")
+    assert resume.validate_master_source(master) == []
+    r = resume.check(master, master.replace(JOB_B, ""))
+    assert any("WORK EXPERIENCE entry" in e and "Data Intern" in e for e in r.errors)
+    assert resume.check(master, master).ok
+
+
+def test_protected_alias_academics():
+    master = MASTER.replace(r"\section{EDUCATION}", r"\section{Academics}")
+    r = resume.check(master, master.replace("GPA: 3.7/4.0", "GPA: 3.9/4.0"))
+    assert any("Academics section differs" in e for e in r.errors)
+
+
+def test_keep_section_missing_is_error():
+    master = MASTER.replace(r"\section{EXPERIENCE}", r"\section{JOBS}")
+    errs = resume.validate_master_source(master)
+    assert any("resume_keep_entries" in e and "no such section" in e and "JOBS" in e for e in errs)
+    assert resume.validate_master_source(master, keep=["JOBS"]) == []
+    assert resume.validate_master_source(master, keep=[]) == []
+    # the check of a tailored copy says so too, instead of skipping the keep-every-job rule
+    r = resume.check(master, master)
+    assert any("resume_keep_entries" in e and "no such section" in e for e in r.errors)
+
+
+def test_protected_section_missing_is_error():
+    master = MASTER.replace(r"\section{EDUCATION}", r"\section{STUDIES}")
+    assert any("resume_protected_sections" in e for e in resume.validate_master_source(master))
+    assert any("resume_protected_sections" in e for e in resume.check(master, master).errors)
+    assert resume.check(master, master, protected=["STUDIES"]).ok
+
+
+def test_two_alias_sections_are_ambiguous():
+    master = MASTER.replace(r"\section{EXPERIENCE}", r"\section{WORK EXPERIENCE}").replace(
+        r"\section{PROJECTS}", "\\section{INTERNSHIPS}\n" + JOB_B + "\n\\section{PROJECTS}")
+    errs = resume.validate_master_source(master)
+    assert any("could be any of" in e and "WORK EXPERIENCE" in e and "INTERNSHIPS" in e for e in errs)
+    assert resume.validate_master_source(master, keep=["WORK EXPERIENCE", "INTERNSHIPS"]) == []
+
+
 # ---------------------------------------------------------------- build (needs tectonic)
 def write_facts(home, **kw):
     f = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
