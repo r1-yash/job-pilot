@@ -52,10 +52,11 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - Always go through `tracker.locked()` (filelock), for reads too.
   - Write atomically (`atomic_write_text`).
   - The tests run concurrent writers with threads and processes. Keep them passing.
-- **Resumes** are built with tectonic (XeTeX, `fontspec`; no `\pdfgentounicode`) and must fit on one page.
+- **Resumes** are built with tectonic (XeTeX, `fontspec`; no `\pdfgentounicode`). A tailored resume must be exactly one page (checked at build, stage and submit). The master may be longer.
 - **The fact-checker** (`resume.check_against_master`):
   - A tailored resume may reorder, drop and lightly reword.
   - It may not add numbers, skills, links, bullets or strong claims.
+  - Every `\entry` in a `resume_keep_entries` section (default EXPERIENCE) must stay unchanged. Whole projects may be dropped.
   - Only `RESUME_FACT_KEYS` of facts.yaml widen the vocabulary.
   - A `not_skills` term that is new in the tailored resume is an error.
 - **The submit gate** (`gate.py`) is code-enforced. Keep the remaining checks (every field answered from facts, no CAPTCHA, a confirmation page) in the skill, and say which is which in the README.

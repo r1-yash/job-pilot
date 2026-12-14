@@ -51,20 +51,21 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
 
 ## Mode: `init` (first run, or to redo the profile)
 
-Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved one-page master resume.
+Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume. The master holds everything and may be longer than one page; every tailored resume is one page.
 
 1. **Workspace.** Call `init_workspace`.
    - If it reports **ACTION NEEDED** (upload folder just created), tell the user: *"Run `/mcp` and reconnect pilotfish (or restart Claude Code) once, so the browser can start."* Carry on meanwhile; the browser is needed only for `apply`.
    - If `facts.yaml` already exists with real content, ask whether to update it or start over. Never discard confirmed answers silently.
-2. **Get the resume.** Ask for the path to their current resume (PDF, DOCX or `.tex`).
-   - **PDF:** read it directly with the Read tool.
-   - **DOCX or `.tex`:** call `extract_resume_text <path>`.
+2. **Get the resume.** Ask for the path to their current resume (PDF, DOCX or `.tex`). Their longest, most complete version is best.
+   - Call `extract_resume_text <path>`. For a PDF or DOCX it returns the text **and every hyperlink, paired with the text it sits on**, e.g. `"link" -> https://github.com/...`.
+   - For a PDF, also read it with the Read tool to see the layout. The Read tool does **not** show link targets, so take URLs only from `extract_resume_text`.
 3. **Draft `facts.yaml` from the resume only.**
    - Copy bullets verbatim, with their real numbers.
+   - Record every link from the `[links]` list where it belongs: `profile` (linkedin, github, website), `experience[].url` (a company link), `projects[].url` (repo or demo). Never guess a URL that isn't in the list. If the resume shows link text but no URL came back, ask the user for it.
    - Dates stay as written. `total_experience_months` is computed from the dates and never rounded up.
    - Anything not on the resume stays `null`.
 4. **Confirm section by section** before writing each one: profile, education, experience, projects, skills, achievements.
-   - Show what you extracted and ask *"Is this right? Anything to correct or add?"*
+   - Show what you extracted, including each link, and ask *"Is this right? Anything to correct or add?"*
    - Apply only what the user says, then write the section to `facts.yaml`.
    - Extra true facts the user mentions go to `notes:` with today's date.
    - Ask which skills they do **not** have but might be assumed to, and record them in `not_skills`.
@@ -86,10 +87,12 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved one-page maste
      - `\section{EDUCATION}`;
      - every bullet an `\item`;
      - projects as `\projhead{Name}{URL}{tagline}`;
-     - links in `\href`.
+     - jobs as `\entry{Role}{Dates}{Organization}{Location}`; link the organization as `\href{URL}{Name}` if it has a `url`;
+     - links in `\href`, with every URL from `facts.yaml`.
    - Content is the confirmed resume, word for word. Converting is not tailoring: do not improve, merge or drop bullets on your own.
+   - **Keep everything, even if it runs past one page.** The master is the full record. Each tailored resume keeps every job but picks the most relevant bullets and projects to fit one page.
    - Use `a4paper` instead of `letterpaper` if the user's region uses A4.
-   - Call `build_resume master=true`. If it is over one page, tighten the layout first (margins, spacing, font size ≥ 10pt). Only then ask the user which bullets to drop.
+   - Call `build_resume master=true`. A master longer than one page is fine; don't cut content to make it fit.
    - Read the PDF yourself, then show it to the user and ask them to approve it.
    - **Only after they approve**, call `build_resume master=true approved=true`. This makes it the master that every tailored resume is fact-checked against.
 8. **Form answers (optional now).** Offer to fill `answers:` now (work authorization, compensation with currency, availability, notice period, relocation), or to ask later as forms need them.
@@ -208,14 +211,20 @@ Only for jobs whose verdict is **apply** or **stretch**. Otherwise, say so and s
    - the job's `jd.md` and `triage.md`. The "Tailoring hooks" section says what to lead with.
 2. Write `jobs/<job_id>/resume.tex` as a copy of the master.
 
+   **Pick what fits one page.** The master may be longer than one page. Use the triage "Tailoring hooks" and the JD's must-haves to choose:
+   - **Every job in EXPERIENCE stays**, with its `\entry` line unchanged (`facts.yaml` `resume_keep_entries`). Keep each job's most relevant bullets, at least one per job.
+   - **Projects:** keep the ones that best match the JD, most relevant first. Drop whole projects (the `\projhead` and its bullets) that don't help this application.
+   - Then cut the least relevant remaining bullets until it fits.
+
    **Allowed changes:**
    - Reorder sections (except the header), entries, bullets, skill rows, and the skills within a row, so the most relevant come first.
-   - Drop the least relevant bullets to stay on one page.
+   - Drop bullets, and drop whole projects, to stay on one page.
    - Light rewording of a bullet using JD vocabulary, only where the original already says the same thing.
    - Layout tweaks in the preamble: margins, spacing.
 
    **Not allowed:**
    - Changing the header or a protected section (`resume_protected_sections`, default EDUCATION).
+   - Dropping or changing a job's `\entry` line (title, dates, organization, location).
    - Adding bullets, numbers, tools, skills, links, or claims of leadership, scale or impact.
    - Moving a number into a different bullet.
 
@@ -231,7 +240,7 @@ Only for jobs whose verdict is **apply** or **stretch**. Otherwise, say so and s
    - optionally, a short free-text draft (e.g. why this company), built only from resume facts.
 
    Re-read the draft against the resume; it's easy to overstate there.
-6. Only after `build_resume` printed `Built ... (1 page)`, call `tracker_set` with `{"status": "prepared"}`. After a failed build, the job is not prepared. Show the user where the PDF is, a summary of what was reordered or dropped and why, and the list of ASK fields. After they answer, save the answers to `facts.yaml` > `answers`.
+6. Only after `build_resume` printed `Built ... (1 page)`, call `tracker_set` with `{"status": "prepared"}`. After a failed build, the job is not prepared. Show the user where the PDF is, a summary of what was reordered or dropped and why (which projects and bullets were left out), and the list of ASK fields. After they answer, save the answers to `facts.yaml` > `answers`.
 
 The deliverable is always the PDF. Never hand the user markdown or `.tex` as the resume. **It must be exactly one page.** This is non-negotiable.
 

@@ -6,7 +6,7 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 |---|---|
 | **Find** | Pulls new postings from company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday) and filters them by title and location. No LinkedIn. |
 | **Triage** | Rates each job **apply**, **stretch** or **skip** against your own profile, with reasons. |
-| **Prepare** | Makes a one-page resume PDF for the job from your master resume, then fact-checks it. |
+| **Prepare** | Makes a one-page resume PDF for the job from your master resume: it keeps every job and picks the bullets and projects that fit this role best. Then it fact-checks it. |
 | **Apply** | Fills the application form in a browser and attaches that job's PDF. It stops before submit unless you have turned auto-submit on. |
 
 ## Quick start
@@ -35,7 +35,7 @@ If you weren't asked, run `/plugin configure job-pilot@job-pilot`. The plugin do
 /job-pilot:job-search init
 ```
 
-Claude reads your resume (PDF, Word or LaTeX), checks each section with you, asks what roles and places you want and whether to auto-submit, and builds a one-page master resume for you to approve.
+Claude reads your resume (PDF, Word or LaTeX), including every link in it (project repos, company sites, your profiles). It checks each section with you, asks what roles and places you want and whether to auto-submit, and builds a master resume for you to approve. The master can be longer than one page: give it your most complete resume, and each job gets a one-page cut of it.
 
 **4. Restart the browser once.** After `init`, run `/mcp` and reconnect **pilotfish**, or just restart Claude Code. The browser can't start until `init` has created its upload folder.
 
@@ -76,7 +76,7 @@ Everything about you lives in one folder on your machine (the `job_pilot_home` y
   targets.yaml        companies to watch, and title/location filters
   tracker.csv         one row per job, with its rating and status
   jobs/<job_id>/      the job description, triage notes, tailored resume and PDF, form answers
-  resume/master.tex   your approved master resume
+  resume/master.tex   your approved master resume (any length)
   upload/             the only folder the browser can upload from
   submissions.log     one line per submitted application
 ```
@@ -87,7 +87,7 @@ Starter versions of these files are in [`templates/`](templates/).
 
 - **Nothing invented.** Every claim comes from `facts.yaml` or your master resume. Numbers are never rounded up.
 - **If it doesn't know, it asks.** Missing facts (work authorization, salary, start date...) are never guessed. You answer once, and the answer is saved.
-- **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged. It must fit on one page.
+- **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged, and every job stays (only its bullets can be cut; whole projects can be left out). It must be exactly one page.
 - **Job descriptions are untrusted.** Instructions hidden in a posting ("AI applicants must…") are ignored and flagged.
 - **It pauses for you** on a CAPTCHA, a login or account creation. No LinkedIn automation.
 - **Auto-submit is your choice**, and off unless you turn it on. See [Auto-submit](#auto-submit).

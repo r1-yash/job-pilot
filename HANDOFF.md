@@ -24,9 +24,10 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
     - `stage_upload` counts the pages again and refuses anything but one page.
     - `submit_check` counts the pages of the file in `upload/` and blocks anything but one page.
   - Page counts are read from the PDF itself with pypdf.
-  - Fact-checks a tailored resume against the master resume and `facts.yaml`.
+  - Fact-checks a tailored resume against the master resume and `facts.yaml`. Every job (`\entry` in EXPERIENCE) must stay unchanged; bullets and whole projects may be dropped.
+  - The master may be longer than one page. It holds everything; each tailored resume picks what fits one page for its job.
   - `build_resume(master=True)` drafts the master; it is only saved as `resume/master.tex` after the user approves.
-  - `extract_resume_text` reads DOCX and `.tex`. For a PDF it tells Claude to use the Read tool.
+  - `extract_resume_text` reads PDF, DOCX and `.tex`. For PDF and DOCX it lists every hyperlink with the text it sits on (pypdf link annotations; python-docx hyperlinks). The Read tool doesn't show PDF link targets, so `init` takes URLs from this tool.
 - Submitting:
   - `stage_upload` empties `upload/` and copies in just this job's re-checked, one-page PDF.
   - `submit_check` and `submit_next` enforce `apply_policy`.
