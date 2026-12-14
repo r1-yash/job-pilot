@@ -1,6 +1,10 @@
 # job-pilot
 
+[![CI](https://github.com/r1-yash/job-pilot/actions/workflows/ci.yml/badge.svg)](https://github.com/r1-yash/job-pilot/actions/workflows/ci.yml)
+
 A Claude Code plugin that runs your job search for you, and never makes anything up about you.
+
+**Status: v0.1, early.** It runs on your own machine, inside your own Claude Code. See [Known limitations](#known-limitations).
 
 | Step | What happens |
 |---|---|
@@ -151,6 +155,14 @@ Two days of running the full pipeline:
 | Applications submitted | 40 in 2 days |
 | Submitted resumes passing the fact-checker | 40 / 40 |
 
+## Known limitations
+
+- **Windows:** untested natively. Use WSL.
+- **Browser restart after `init`:** pilotfish starts only once the upload folder exists, so reconnect it once (`/mcp`) or restart Claude Code.
+- **Workday:** each company's Workday site differs; a few may return no jobs until their search terms are adjusted.
+- **Application forms:** written for Greenhouse, Lever and Ashby forms. Other forms are filled on a best-effort basis, and anything unclear is left for you. Workday applications usually need an account, so job-pilot stops there and hands over to you.
+- **Links in your resume:** read from PDF and Word files, but so far tested mostly on LaTeX-made PDFs. Check the links `init` shows you.
+
 ## For developers
 
 - `skills/job-search/SKILL.md`: the modes, hard rules, triage rubric and templates.
@@ -165,6 +177,8 @@ Two days of running the full pipeline:
 ```bash
 cd server && uv run pytest
 ```
+
+GitHub Actions runs the tests on Python 3.10 and 3.13 (with tectonic, so the PDF build tests run too) and `claude plugin validate ./` on every push to `main`. Developer notes are in [`CLAUDE.md`](CLAUDE.md) and [`HANDOFF.md`](HANDOFF.md).
 
 ## License
 
