@@ -34,6 +34,12 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - Hard rules 1–7.
 - `init` asks whether the user wants auto-submit on or off. Claude changes that setting only when the user asks.
 
+**CI**
+- `.github/workflows/ci.yml` runs on pushes and pull requests to `main`.
+- It runs the server tests on Python 3.10 and 3.13. The resume build tests skip there, because tectonic is not installed.
+- It runs `claude plugin validate ./`.
+- The personal-data scan is not in CI, because the denylist is local by design.
+
 **Docs**
 - README: quick start, commands, data layout, guardrails, how memory works, auto-submit, why pilotfish.
 
@@ -53,4 +59,4 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 - Try a fresh install from GitHub on a clean machine and run `init` → `doctor` → `find` → `triage`.
 - Add more ATS boards, for example iCIMS or Recruitee.
-- Add a `claude plugin validate ./` step and the tests to CI (GitHub Actions). The personal-data scan can't run in CI, because the denylist is local by design.
+- Install tectonic in CI so the resume build and one-page tests run there too.
