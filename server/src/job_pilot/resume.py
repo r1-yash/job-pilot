@@ -471,26 +471,40 @@ def norm_url(u: str) -> str:
 
 
 def fact_urls(facts: dict) -> list[str]:
-    """Every URL in the candidate's facts: values of url-like keys (url, github, ..., anything with
-    "link" or "url" in its name, everything under coding_profiles) and any http(s):// in the text."""
+    """Every URL in the candidate's facts, and nothing that only looks like one (Vue.js, a.handle):
+    - any http(s):// in any text;
+    - a bare domain (github.com/you) directly under a url key (url, github, website, ...);
+    - a bare domain with a path, in a list or value under a key with "link" or "url" in its name,
+      or a value of coding_profiles / links.
+    A key's meaning isn't passed down into a nested dict: there only that dict's own keys count."""
     found: list[str] = []
 
-    def walk(v, urlish: bool) -> None:
+    def kind(k: str) -> int:
+        k = k.lower()
+        return 2 if k in URL_KEYS else 1 if ("link" in k or "url" in k) else 0
+
+    def walk(v, level: int) -> None:
         if isinstance(v, dict):
             for k, x in v.items():
-                k = str(k).lower()
-                walk(x, urlish or k in URL_KEYS or "link" in k or "url" in k)
+                walk(x, kind(str(k)))
         elif isinstance(v, list):
             for x in v:
-                walk(x, urlish)
+                walk(x, level)
         elif isinstance(v, str):
-            if urlish and DOMAIN_RE.match(v.strip()):
-                found.append(v.strip())
+            t = v.strip()
+            if re.match(r"https?://", t, re.I) or (
+                    DOMAIN_RE.match(t) and (level == 2 or (level == 1 and "/" in t))):
+                found.append(t)
             else:
-                found.extend(m.rstrip(".,;)") for m in re.findall(r"https?://\S+", v))
+                found.extend(m.rstrip(".,;)") for m in re.findall(r"https?://\S+", t))
 
     for key in LINK_FACT_KEYS:
-        walk(facts.get(key), key in ("coding_profiles", "links"))
+        v = facts.get(key)
+        if key in ("coding_profiles", "links") and isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, max(kind(str(k)), 1))
+        else:
+            walk(v, 1 if key in ("coding_profiles", "links") else 0)
     out, seen = [], set()
     for u in found:
         if norm_url(u) not in seen:

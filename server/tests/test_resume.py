@@ -267,6 +267,16 @@ def test_fact_urls_and_normalizing():
              "notes": ["Blog at https://example.com/blog (confirmed 2026-01-15)"]}
     assert resume.fact_urls(facts) == ["github.com/your-handle", "https://example.com/demo",
                                        "https://example.com/paper", "leetcode.com/u/your-handle"]
+    # names that merely look like domains are not URLs
+    facts = {"projects": [{"inline_links": [{"text": "Vue.js", "url": "https://example.com/vue-demo"},
+                                            {"text": "Socket.IO", "url": "example.com/socket"}],
+                           "links": ["Next.js", "example.com/docs"]}],
+             "coding_profiles": {"leetcode": {"username": "your.handle", "url": "leetcode.com/u/your-handle"},
+                                 "codeforces": "your.handle"},
+             "profile": {"website": "example.com", "headline": "Builds with ASP.NET"}}
+    assert sorted(resume.fact_urls(facts)) == sorted(["https://example.com/vue-demo", "example.com/socket",
+                                                      "example.com/docs", "leetcode.com/u/your-handle",
+                                                      "example.com"])
     assert resume.norm_url("https://www.GitHub.com/your-handle/") == resume.norm_url("github.com/your-handle")
 
 
