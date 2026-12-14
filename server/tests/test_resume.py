@@ -194,6 +194,21 @@ def test_dropping_a_whole_project_is_ok():
     assert r.ok, r.errors
 
 
+def test_master_without_job_entries_is_refused():
+    no_entry = MASTER.replace(JOB_A, r"\textbf{Software Engineering Intern}, Example Corp")
+    assert any("EXPERIENCE section has no" in e for e in resume.validate_master_source(no_entry))
+    assert resume.validate_master_source(MASTER) == []
+    assert resume.validate_master_source(no_entry, keep=[]) == []
+
+
+def test_pdf_link_reader_skips_a_broken_annotation():
+    assert resume._pdf_link({"/Subtype": "/Link", "/A": {"/URI": "https://example.com"}, "/Rect": [0, 0, 1, 1]},
+                            []) == [("", "https://example.com", "")]
+    assert resume._pdf_link({"/Subtype": "/Widget"}, []) == []
+    with pytest.raises(Exception):
+        resume._pdf_link({"/Subtype": "/Link", "/A": {"/URI": "https://example.com"}}, [])   # no /Rect
+
+
 def test_keep_entries_setting_from_facts():
     facts = {"resume_keep_entries": []}
     r = resume.check_against_master(TWO_JOBS, TWO_JOBS.replace(JOB_B, ""), facts)

@@ -215,6 +215,7 @@ Only for jobs whose verdict is **apply** or **stretch**. Otherwise, say so and s
    - **Every job in EXPERIENCE stays**, with its `\entry` line unchanged (`facts.yaml` `resume_keep_entries`). Keep each job's most relevant bullets, at least one per job.
    - **Projects:** keep the ones that best match the JD, most relevant first. Drop whole projects (the `\projhead` and its bullets) that don't help this application.
    - Then cut the least relevant remaining bullets until it fits.
+   - If it still doesn't fit with every job at one bullet and no projects, stop and ask the user. Never drop a job, and never change `resume_keep_entries` yourself.
 
    **Allowed changes:**
    - Reorder sections (except the header), entries, bullets, skill rows, and the skills within a row, so the most relevant come first.

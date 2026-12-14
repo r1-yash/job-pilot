@@ -5,7 +5,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 ## State
 
 - Version 0.1.0 is pushed to `main` at https://github.com/r1-yash/job-pilot.
-- All server tests pass (`cd server && uv run pytest`, 111 tests).
+- All server tests pass (`cd server && uv run pytest`, 121 tests).
 - `scripts/check_personal_data.py` is clean.
 
 ## Done

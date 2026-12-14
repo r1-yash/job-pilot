@@ -374,7 +374,9 @@ def build_job(job_id: str, check_only: bool = False) -> str:
     return "\n".join(out)
 
 
-def validate_master_source(tex: str) -> list[str]:
+def validate_master_source(tex: str, keep: list[str] | None = None) -> list[str]:
+    """Structure the fact-checker relies on. `keep` = keep-entry sections (default EXPERIENCE): each one
+    the master has must write its jobs as \\entry, or the keep-every-job rule could not be checked."""
     errs = []
     try:
         b = body(tex)
@@ -386,6 +388,11 @@ def validate_master_source(tex: str) -> list[str]:
         errs.append("Empty header: put the name and contacts before the first \\section.")
     if not items(b):
         errs.append("No \\item bullets found inside itemize.")
+    for name in keep if keep is not None else ["EXPERIENCE"]:
+        sec = section(tex, name)
+        if sec and not entries(sec):
+            errs.append(f"The {name} section has no \\entry{{Role}}{{Dates}}{{Organization}}{{Location}} lines. "
+                        "Write each job with \\entry, as in the template.")
     return errs
 
 
@@ -401,7 +408,7 @@ def build_master(approved: bool = False) -> str:
     if not src.exists():
         return (f"ERROR: neither {draft} nor {master} exists. Write the converted resume to {draft} "
                 "first (start from the plugin's templates/resume_template.tex).")
-    problems = validate_master_source(src.read_text(encoding="utf-8"))
+    problems = validate_master_source(src.read_text(encoding="utf-8"), keep_entry_sections(facts))
     if problems:
         return "ERROR: " + " ".join(problems)
     pdf = src.with_suffix(".pdf")
@@ -447,6 +454,21 @@ def _link_lines(links: list[tuple[str, str, str]]) -> list[str]:
     return (["", "[links]", LINKS_NOTE] + out) if out else []
 
 
+def _pdf_link(a, chunks: list[tuple[float, float, str]]) -> list[tuple[str, str, str]]:
+    """A link annotation as (anchor text, URL, its line), or [] if it isn't a web link."""
+    uri = (a.get("/A") or {}).get("/URI") if a.get("/Subtype") == "/Link" else None
+    if not uri:
+        return []
+    r = [float(v) for v in a["/Rect"]]
+    x1, x2 = sorted((r[0], r[2]))
+    y1, y2 = sorted((r[1], r[3]))
+    tol = 3
+    inside = [t for x, y, t in chunks if x1 - tol <= x <= x2 + tol and y1 - tol <= y <= y2 + tol]
+    line = [(x, t) for x, y, t in chunks if y1 - tol <= y <= y2 + tol]
+    ctx = " ".join("".join(t for _, t in sorted(line)).split())
+    return [(" ".join("".join(inside).split()), str(uri), ctx[:120])]
+
+
 def extract_pdf(p: Path) -> str:
     """The PDF's text plus every link with the text it sits on. Link targets are invisible in the
     rendered text (and to the Read tool), so this is the only place they show up."""
@@ -466,19 +488,10 @@ def extract_pdf(p: Path) -> str:
 
             pages_text.append(page.extract_text(visitor_text=visit) or "")
             for annot in page.get("/Annots") or []:
-                a = annot.get_object()
-                uri = (a.get("/A") or {}).get("/URI") if a.get("/Subtype") == "/Link" else None
-                if not uri:
+                try:  # one odd annotation must not lose every other link
+                    links += _pdf_link(annot.get_object(), chunks)
+                except Exception:
                     continue
-                r = [float(v) for v in a["/Rect"]]
-                x1, x2 = sorted((r[0], r[2]))
-                y1, y2 = sorted((r[1], r[3]))
-                tol = 3
-                inside = [t for x, y, t in chunks if x1 - tol <= x <= x2 + tol and y1 - tol <= y <= y2 + tol]
-                line = [(x, t) for x, y, t in chunks if y1 - tol <= y <= y2 + tol]
-                ctx = " ".join("".join(t for _, t in sorted(line)).split())
-                anchor = " ".join("".join(inside).split())
-                links.append((anchor, str(uri), ctx[:120]))
     except Exception as e:  # corrupt, encrypted or not really a PDF
         return (f"ERROR: can't read {p.name} as a PDF ({e}). Read it with the Read tool instead, and ask "
                 "the user for the URLs behind any link text.")
