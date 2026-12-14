@@ -58,6 +58,7 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume.
    - If `facts.yaml` already exists with real content, ask whether to update it or start over. Never discard confirmed answers silently.
 2. **Get the resume.** Ask for the path to their current resume (PDF, DOCX or `.tex`). Their longest, most complete version is best.
    - Call `extract_resume_text <path>`. For a PDF or DOCX it returns the text **and every hyperlink, paired with the text it sits on**, e.g. `"link" -> https://github.com/...`.
+   - Write the resume's absolute path to `facts.yaml` as `resume_source`, and note its page count. `build_resume master=true` compares the master with it.
    - For a PDF, also read it with the Read tool to see the layout. The Read tool does **not** show link targets, so take URLs only from `extract_resume_text`.
 3. **Draft `facts.yaml` from the resume only.**
    - Copy bullets verbatim, with their real numbers.
@@ -84,16 +85,22 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume.
 7. **Master resume.** Convert the confirmed content into the plugin's `templates/resume_template.tex` (`init_workspace` prints its path). Write it to `resume/master.draft.tex`.
    - Keep the template's conventions:
      - header before the first `\section`;
-     - `\section{EDUCATION}`;
+     - the user's own section titles (e.g. `WORK EXPERIENCE`). EXPERIENCE and EDUCATION also match one common alias. For any other title, set `resume_keep_entries` and `resume_protected_sections` in `facts.yaml` to the titles you used, or to `[]` if the resume has no such section (e.g. no jobs yet). Tell the user what you set;
      - every bullet an `\item`;
      - projects as `\projhead{Name}{URL}{tagline}`;
      - jobs as `\entry{Role}{Dates}{Organization}{Location}`; link the organization as `\href{URL}{Name}` if it has a `url`;
-     - links in `\href`, with every URL from `facts.yaml`.
+     - links in `\href`, with every URL from `facts.yaml`, on visible text: the project, company or profile name, never a tiny word like "link". Keep the template's blue `colorlinks`.
    - Content is the confirmed resume, word for word. Converting is not tailoring: do not improve, merge or drop bullets on your own.
-   - **Keep everything, even if it runs past one page.** The master is the full record. Each tailored resume keeps every job but picks the most relevant bullets and projects to fit one page.
+   - **Keep everything.** The master is the full record. Each tailored resume keeps every job but picks the most relevant bullets and projects to fit one page.
+   - **Keep the page count.** A master may run past one page only because it holds more content than one page, never because the template's layout is looser. If the source resume was 1 page, the master should be 1 page too: tighten margins, spacing or font size (see the template's comments), don't cut content.
+   - Match the original's look where the template allows: link styling, the order of organization and role in each entry, heading style.
    - Use `a4paper` instead of `letterpaper` if the user's region uses A4.
-   - Call `build_resume master=true`. A master longer than one page is fine; don't cut content to make it fit.
-   - Read the PDF yourself, then show it to the user and ask them to approve it.
+   - Call `build_resume master=true`. Fix every `ERROR` (a `facts.yaml` URL that isn't a link) and every `WARN` (more pages than the source, a link on a tiny or generic word) in the `.tex`, then build again.
+   - **Compare the draft with the user's original before showing it.** Read both PDFs yourself:
+     - the same page count, or a reason the user would accept (more content, not looser layout);
+     - every link in the output's link table is on the right text, and visible (blue) in the PDF;
+     - the same section titles and the same content, word for word.
+   - Then show it to the user, say what you compared, and ask them to approve it.
    - **Only after they approve**, call `build_resume master=true approved=true`. This makes it the master that every tailored resume is fact-checked against.
 8. **Form answers (optional now).** Offer to fill `answers:` now (work authorization, compensation with currency, availability, notice period, relocation), or to ask later as forms need them.
 9. **Submitting: the user decides.** Explain the two options and ask which they want:

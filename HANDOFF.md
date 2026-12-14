@@ -28,7 +28,8 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 **Resume** (`resume.py`)
 - `extract_resume_text` reads PDF, DOCX and `.tex`. For PDF and DOCX it lists every hyperlink with the text it sits on (pypdf link annotations; python-docx hyperlinks). The Read tool doesn't show PDF link targets, so `init` takes URLs from this tool. One unreadable link is skipped without losing the rest.
 - `facts.yaml` holds links in `profile`, `experience[].url` and `projects[].url`.
-- The master resume may be longer than one page. It holds everything. `build_resume(master=True)` drafts it; it is saved as `resume/master.tex` only after the user approves. A master whose EXPERIENCE jobs aren't written as `\entry` is refused, and so is one that lacks a section named in `resume_keep_entries` or `resume_protected_sections` (an exact title, or exactly one alias such as WORK EXPERIENCE). The fact-checker reports the same as an error instead of skipping the check.
+- The master resume may be longer than one page, for more content only. It holds everything. `build_resume(master=True)` drafts it; it is saved as `resume/master.tex` only after the user approves. A master whose EXPERIENCE jobs aren't written as `\entry` is refused, and so is one that lacks a section named in `resume_keep_entries` or `resume_protected_sections` (an exact title, or exactly one alias such as WORK EXPERIENCE). The fact-checker reports the same as an error instead of skipping the check.
+- `build_resume(master=True)` also checks the PDF: every `facts.yaml` URL must be a link in it (an ERROR refuses approval), and it warns on a link only on a tiny or generic word, on `hidelinks`, and on more pages than `resume_source` (the resume `init` started from). The template uses blue `colorlinks` and links each project's name.
 - Fact-checker (`check_against_master`): a tailored resume may reorder, drop and lightly reword. It may not add numbers, skills, links, bullets or claim words, change the header or EDUCATION, or drop or change a job's `\entry` (`resume_keep_entries`, default EXPERIENCE). Whole projects may be dropped.
 - One page is enforced in code three times. Page counts are read from the PDF itself with pypdf.
   - `build_resume` writes `<Name>_Resume.pdf` only for a one-page build. Otherwise it reports the build failed and leaves `<Name>_Resume_DRAFT_<n>pages.pdf`.
@@ -67,6 +68,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
   1. Every required field was answered from facts.
   2. No CAPTCHA, login or account creation appeared.
   3. A confirmation page appeared after submit.
+- **Skill-only master check:** comparing the master's look with the user's original (layout, link styling, entry order). The code checks only page count, links and section titles.
 - **Skill-only resume rules:** setting a job to `prepared` only after a one-page build (the stage and submit checks back this up), and keeping at least one bullet per job.
 - **Native Windows is untested** (npx and pilotfish). The README recommends WSL.
 - **pilotfish needs a restart after `init`.** It refuses to start until `upload/` exists, so after `init` the user must reconnect it in `/mcp` or restart Claude Code.

@@ -39,7 +39,7 @@ If you weren't asked, run `/plugin configure job-pilot@job-pilot`. The plugin do
 /job-pilot:job-search init
 ```
 
-Claude reads your resume (PDF, Word or LaTeX), including every link in it (project repos, company sites, your profiles). It checks each section with you, asks what roles and places you want and whether to auto-submit, and builds a master resume for you to approve. The master can be longer than one page: give it your most complete resume, and each job gets a one-page cut of it.
+Claude reads your resume (PDF, Word or LaTeX), including every link in it (project repos, company sites, your profiles). It checks each section with you, asks what roles and places you want and whether to auto-submit, and builds a master resume for you to approve. The master keeps your layout's page count and shows every link in blue. It can be longer than one page if your resume is: give it your most complete resume, and each job gets a one-page cut of it.
 
 **4. Restart the browser once.** After `init`, run `/mcp` and reconnect **pilotfish**, or just restart Claude Code. The browser can't start until `init` has created its upload folder.
 
@@ -162,6 +162,7 @@ Two days of running the full pipeline:
 - **Workday:** each company's Workday site differs; a few may return no jobs until their search terms are adjusted.
 - **Application forms:** written for Greenhouse, Lever and Ashby forms. Other forms are filled on a best-effort basis, and anything unclear is left for you. Workday applications usually need an account, so job-pilot stops there and hands over to you.
 - **Links in your resume:** read from PDF and Word files, but so far tested mostly on LaTeX-made PDFs. Check the links `init` shows you.
+- **Master resume checks:** in code, `build_resume` refuses a master that lacks a link from `facts.yaml` or a section the fact-checker relies on, and warns when the master has more pages than your original. Comparing how the two look is left to Claude (the skill), so look at the draft before you approve it.
 
 ## For developers
 
