@@ -136,7 +136,8 @@ Even with it on, a job is submitted only if **all** of these hold:
 | That PDF is exactly one page (counted at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
 | Every required field was answered from your profile, with nothing guessed | the skill |
 | No CAPTCHA, login or account creation appeared | the skill |
-| A confirmation page appears after submit (otherwise it stops and tells you) | the skill |
+| The form has no attestation or consent item, such as "these answers reflect my own thinking", interview-recording consent or a privacy acknowledgement. Claude never ticks these; they are left for you | the skill |
+| A confirmation page appears after submit (otherwise it stops and tells you). If the form emails you a verification code first, Claude waits for you to enter it | the skill |
 
 Every submission is written to `submissions.log` exactly once.
 
@@ -163,8 +164,8 @@ Two days of running the full pipeline:
 - **Application forms:** written for Greenhouse, Lever and Ashby forms. Other forms are filled on a best-effort basis, and anything unclear is left for you. Workday applications usually need an account, so job-pilot stops there and hands over to you.
 - **Links in your resume:** read from PDF and Word files, but so far tested mostly on LaTeX-made PDFs. Check the links `init` shows you.
 - **Master resume checks:** in code, `build_resume` refuses a master that lacks a link from `facts.yaml` or a section the fact-checker relies on, and warns when the master has more pages than your original. Comparing how the two look is left to Claude (the skill), so look at the draft before you approve it.
-- **Checkboxes that speak for you:** some forms ask you to confirm the answers "reflect your own experience and thinking", or to consent to AI note-taking in interviews. If Claude wrote any free-text answers, read them and tick these yourself. The skill doesn't yet tell Claude to leave these items for you, so with auto-submit on, check the forms of companies you care most about (or put them on `hold`).
-- **Email verification codes:** some Greenhouse forms send a code to your email after you click submit. The browser hands that step to you; enter the code, and the application then goes through.
+- **Checkboxes that speak for you:** some forms ask you to confirm the answers "reflect your own experience and thinking", to consent to AI note-taking in interviews, or to acknowledge a privacy notice. Claude never ticks these, so a form with one is never auto-submitted: it's left filled for you. If Claude wrote any free-text answers, read them before you tick and submit.
+- **Email verification codes:** some Greenhouse forms send a code to your email after submit. Claude asks you to enter it in the open tab and never reads your inbox. The application goes through once you do.
 - **One application per company:** some companies accept only one application per program (e.g. one new-grad role across all locations). job-pilot doesn't detect this yet, so pick the location you want before it applies.
 - **Filters are AND, not OR:** a job must pass both the title filter and the location filter. You can't yet say "entry-level roles anywhere, plus any role near me"; run `find` twice with different `targets.yaml` settings instead.
 - **Mid-level roles without "senior" in the title:** many large boards don't put seniority in their titles, so `find` can return hundreds of jobs that triage then skips for years of experience. Narrow `title_include` or the companies if triage takes too long.

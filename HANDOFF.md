@@ -76,9 +76,9 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
   - 166 jobs were fetched in two passes (see the filter gap below), and 10 were triaged by hand: 2 apply, 8 skip.
   - One application was submitted on a Greenhouse board embedded in a company's own careers site. Auto-submit was on, the `submit_check` was OK, and the confirmation page appeared.
   - One application was filled on Ashby and handed to the user, because the form had attestation and consent items (see below).
-- **Findings, all still open:**
-  1. **Attestation and consent checkboxes.** Some forms require "I confirm the answers reflect my own experience and thinking", consent to AI note-taking in interviews, or a privacy acknowledgement. When Claude wrote the free text, Claude must not tick these. The skill doesn't say so yet. Rule to add: any attestation, consent or "I certify" item is left for the user, so the job is not auto-submitted. **Safety; do first.**
-  2. **Email verification codes.** After submit, an embedded Greenhouse form asked for an 8-character code sent to the candidate's email. pilotfish handed the step to the user. The skill should name this step next to CAPTCHA, login and account creation.
+- **Findings** (1 and 2 fixed in the skill since; the rest still open):
+  1. **Attestation and consent checkboxes.** Some forms require "I confirm the answers reflect my own experience and thinking", consent to AI note-taking in interviews, or a privacy acknowledgement. When Claude wrote the free text, Claude must not tick these. **Fixed:** hard rule 6 and apply steps 4–5 leave every attestation or consent item for the user, and a form with one is never auto-submitted.
+  2. **Email verification codes.** After submit, an embedded Greenhouse form asked for an 8-character code sent to the candidate's email. pilotfish handed the step to the user. **Fixed:** hard rule 6 names it next to CAPTCHA, login and account creation; apply step 5 and `run` wait for the user to enter the code, then confirm and log.
   3. **The filters can't OR entry-level titles anywhere with any title at home or remote.** `make_filter` ANDs title and location, so the run used two fetches with a temporary `targets.yaml`. Suggested: `filters.entry_level_anywhere: [intern, new grad, ...]`, where a title matching one of these skips the location check.
   4. **Titles without seniority flood triage.** Several large boards name mid-level roles without "senior": the first filter kept about 1,500 jobs, and tightening it still left about 1,100. Suggested: in `fetch`, drop a posting whose JD states `N+ years` with N > `max_years_required` before it reaches the tracker.
   5. **One application per company.** One Ashby board allows a single new-grad application across all its locations. Triage should flag such limits, and `prepare` should look for other tracked roles at the same company first.
@@ -89,14 +89,14 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 ## Known gaps
 
 - **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
-- **Attestation, consent and email-verification steps** on application forms aren't covered by the skill yet (findings 1 and 2 above).
 - **Filters can't combine** "entry-level anywhere" with "anything at home or remote" (finding 3).
 - **PDF link reading** is tested only on PDFs made by tectonic and pypdf. Resumes exported from Word, Google Docs or Canva may place links differently.
 - **`auto_submit` can't be code-enforced against an edit to `facts.yaml`.** The skill forbids Claude from turning it on, but the setting is a plain file.
-- **Three submit checks are enforced only by the skill**, not code:
+- **Four submit checks are enforced only by the skill**, not code:
   1. Every required field was answered from facts.
   2. No CAPTCHA, login or account creation appeared.
-  3. A confirmation page appeared after submit.
+  3. No attestation or consent item is on the form.
+  4. A confirmation page appeared after submit.
 - **Skill-only master check:** comparing the master's look with the user's original (layout, link styling, entry order). The code checks only page count, links and section titles.
 - **Skill-only resume rules:** setting a job to `prepared` only after a one-page build (the stage and submit checks back this up), and keeping at least one bullet per job.
 - **Native Windows is untested** (npx and pilotfish). The README recommends WSL.
@@ -112,12 +112,11 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 
 ## Next steps to v0.1.1, in order
 
-1. **Skill: attestation, consent and verification steps** (findings 1 and 2). Add them to hard rule 6 and to apply step 5, so these items are left for the user and a job with them is never auto-submitted. Add matching rows to the README's auto-submit table.
-2. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
-3. **Fresh-install run-through** on a clean machine or user account: install from GitHub, then `init` with real resumes (PDF from Word or Google Docs, and DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply` with auto-submit off. Fix what breaks.
-4. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
-5. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-6. **Tag `v0.1.1`** and publish a GitHub release with short notes.
+1. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
+2. **Fresh-install run-through** on a clean machine or user account: install from GitHub, then `init` with real resumes (PDF from Word or Google Docs, and DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply` with auto-submit off. Fix what breaks.
+3. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
+4. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
+5. **Tag `v0.1.1`** and publish a GitHub release with short notes.
 
 Later:
 - `filters.entry_level_anywhere` (finding 3)
