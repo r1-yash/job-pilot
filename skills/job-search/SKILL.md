@@ -43,10 +43,15 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
 5. **No LinkedIn automation.** Only company career pages and their ATS boards.
 6. **CAPTCHA, login, account creation or a verification code: pause and tell the user.** Never try to solve or bypass one, and never create an account.
    - A verification code sent to the user's email or phone is entered by the user. Never fetch it from their inbox or messages yourself.
-   - **Attestation and consent items are always the user's.** Never tick, select or sign any item where the candidate confirms, certifies or consents. Examples: "I confirm these answers reflect my own experience and thinking", "I certify the information is true", consent to interview recording or AI note-taking, a privacy or terms acknowledgement. Leave each one for the user, even when it is required. A form with one is never auto-submitted.
+   - **Consent and attestation items** (a checkbox or signature where the candidate agrees, confirms or certifies) follow `apply_policy.auto_consent`, which is `false` by default and changed only by the user:
+     - **`false`:** tick none of them. Leave each for the user, even when it is required. A form with one is never auto-submitted.
+     - **`true`:** tick **consents and acknowledgements**: a privacy notice, terms, data processing or retention, being contacted, interview recording or AI note-taking. Also tick "the information I provided is true and complete", because every answer comes from `facts.yaml`.
+     - **Never tick, whatever the setting**, a statement that the answers are the candidate's own work, or that no AI was used, if you wrote any answer on that form. Ticking it would be a false statement made in the user's name. Leave it for the user, and the form is not auto-submitted. If you wrote no answer on that form, `true` covers it.
+     - An item that states a **fact** about the candidate (work authorization, sponsorship, a non-compete, a past employer, age) is not a consent. Answer it from `facts.yaml`, or ask (hard rule 2).
+     - Record every item you ticked, word for word, in `answers.md` under "Ticked by Claude".
 7. **Never submit** an application unless `submit_check <job_id>` returns `OK` *and* every field was answered per apply mode.
    - `auto_submit` is the **user's choice**, `false` by default. `init` asks them, and they can change it any time by telling you ("turn auto-submit on/off") or by editing `facts.yaml`.
-   - Change `apply_policy` **only** when the user explicitly tells you to in this conversation, then read the new values back to them. Never turn auto-submit on by your own decision, never infer consent, and never suggest turning it on to get past a BLOCK.
+   - Change `apply_policy` **only** when the user explicitly tells you to in this conversation, then read the new values back to them. Never turn `auto_submit` or `auto_consent` on by your own decision, never infer consent, and never suggest turning either on to get past a BLOCK.
    - While it is `false`, stop before submit and let the user click it.
 
 ---
@@ -109,7 +114,7 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume.
    - **Off (default):** job-pilot fills each form and stops before submit; they review it and click submit themselves.
    - **On:** job-pilot clicks submit itself, but only when `submit_check` returns OK and every field was answered from their profile. Anything uncertain is still left for them.
 
-   Write their choice to `apply_policy.auto_submit`. If they choose on, also ask for a daily cap (`daily_submit_cap`, default 5, `null` = none) and any companies to never auto-submit to (`hold.companies`). If they're unsure, keep it off. Tell them they can change it any time by saying "turn auto-submit on" or "off".
+   Write their choice to `apply_policy.auto_submit`. If they choose on, also ask for a daily cap (`daily_submit_cap`, default 5, `null` = none) and any companies to never auto-submit to (`hold.companies`). Also ask whether Claude may tick consent and acknowledgement checkboxes (privacy, terms, interview recording) for them: `auto_consent`, off by default. Many forms have one, so with it off most forms wait for them. Explain that a statement that the answers are their own work is never ticked when Claude wrote any of them. If they're unsure, keep both off. Tell them they can change it any time by saying "turn auto-submit on" or "off".
 10. **Wrap up.**
    - Run `doctor`.
    - Summarize what's set up, including whether auto-submit is on or off.
@@ -276,20 +281,20 @@ Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__brow
      - Motivation can be phrased naturally, but don't invent experiences, ranks, grades, awards or depth of skill. If the honest answer is "limited experience", say so plainly.
      - Save every answer you wrote to `answers.md` under "Written by Claude", so the user can read what was sent.
    - **Factual fields** with no answer in `facts.yaml` (a number, rank, date, yes/no about the candidate): if the field is optional, leave it blank. If it is required, don't guess: leave it, collect it, and ask the user.
-   - **Attestation and consent items** (hard rule 6): leave them unticked, and note each one, word for word, for the handoff in step 5.
+   - **Consent and attestation items:** tick or leave each one per hard rule 6 and `auto_consent`. Note each item you leave, word for word, for the handoff in step 5.
    - Never click "Apply with LinkedIn". Pause on a CAPTCHA, login or account creation.
 5. **Review, then submit or stop.** Read back every filled field (snapshot and screenshot) and fix any field that didn't take. Then:
    - **Auto-submit** only if all of these hold:
      - `submit_check job_id=<id>` returns `OK`. It checks: auto_submit on, verdict, status, daily cap, hold list, not already submitted, and `upload/` holds exactly this job's PDF.
      - Every required field is filled: factual ones from `facts.yaml`, free-text ones per step 4. Optional factual fields may be blank.
      - No CAPTCHA, login or account step appeared.
-     - The form has no attestation or consent item (hard rule 6).
+     - No consent or attestation item was left for the user (hard rule 6).
 
      Then click submit, wait, and confirm the confirmation page: `/thanks` on Lever, `/confirmation` on Greenhouse, a success message on Ashby. Only after it's confirmed, call `submit_log` and `tracker_set` with `{"status": "submitted"}`.
      - **A verification code is asked for after submit** (some Greenhouse forms email one): stop and ask the user to enter it in the open tab. Wait for them to say it's done, then check for the confirmation page as above. Don't treat the code step as a missing confirmation.
      - If no confirmation appears, don't retry the click: take a screenshot, set `status=filled`, and report it to the user.
    - **Otherwise stop before submit.** Never click it.
-     - Show the user the job, each field with its value, the resume used, which check failed, any open questions, and each attestation or consent item left for them.
+     - Show the user the job, each field with its value, the resume used, which check failed, any open questions, and each consent or attestation item left for them.
      - Leave the tab open for them, and set `status=filled`.
      - After the user says they submitted it, call `submit_log` and set `status=submitted`.
 
@@ -306,7 +311,7 @@ Find, fill and submit jobs one after another, up to N submissions. The default i
      - Otherwise take the highest-fit `apply`-verdict job with `status=triaged` that isn't on hold. Run `prepare` on it (fact-check, one page, `answers.md`), then run `apply` on it, then go back to step 1. (With `auto_submit` off, `submit_next` always returns `NONE`, so each job is prepared, filled and left at `filled` for the user to submit.)
      - If no triaged apply jobs are left, run `find` and `triage all-new` once, then go back to step 1.
      - If that still yields nothing, stop.
-2. A job that needs the user is **not** submitted: a required fact that is null, a CAPTCHA, a login, account creation, an attestation or consent item, or a failed fact-check. Leave it `filled` or `prepared`, add it to the questions list, and move on. Ask everything in one list at the end, and write the answers back to `facts.yaml`.
+2. A job that needs the user is **not** submitted: a required fact that is null, a CAPTCHA, a login, account creation, a consent or attestation item left for the user (hard rule 6), or a failed fact-check. Leave it `filled` or `prepared`, add it to the questions list, and move on. Ask everything in one list at the end, and write the answers back to `facts.yaml`.
    - A verification code after submit is the exception: the application is already sent, and codes expire. Ask the user to enter it now and wait, then confirm and log as in apply step 5 before the next job.
 3. Use one browser tab, and call `stage_upload` fresh for every job.
 4. At the end, report each job as submitted, waiting on the user (and why), or skipped, plus today's `submissions.log` lines.

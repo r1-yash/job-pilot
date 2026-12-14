@@ -77,7 +77,7 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
   - One application was submitted on a Greenhouse board embedded in a company's own careers site. Auto-submit was on, the `submit_check` was OK, and the confirmation page appeared.
   - One application was filled on Ashby and handed to the user, because the form had attestation and consent items (see below).
 - **Findings** (1 and 2 fixed in the skill since; the rest still open):
-  1. **Attestation and consent checkboxes.** Some forms require "I confirm the answers reflect my own experience and thinking", consent to AI note-taking in interviews, or a privacy acknowledgement. When Claude wrote the free text, Claude must not tick these. **Fixed:** hard rule 6 and apply steps 4–5 leave every attestation or consent item for the user, and a form with one is never auto-submitted.
+  1. **Attestation and consent checkboxes.** Some forms require "I confirm the answers reflect my own experience and thinking", consent to AI note-taking in interviews, or a privacy acknowledgement. When Claude wrote the free text, Claude must not tick these. **Fixed:** hard rule 6 and `apply_policy.auto_consent` (default `false`). When it's off, every consent item is left for the user. When it's on, Claude ticks consents and acknowledgements and records them in `answers.md`. Either way, a statement that the answers are the user's own work is never ticked if Claude wrote any of them.
   2. **Email verification codes.** After submit, an embedded Greenhouse form asked for an 8-character code sent to the candidate's email. pilotfish handed the step to the user. **Fixed:** hard rule 6 names it next to CAPTCHA, login and account creation; apply step 5 and `run` wait for the user to enter the code, then confirm and log.
   3. **The filters can't OR entry-level titles anywhere with any title at home or remote.** `make_filter` ANDs title and location, so the run used two fetches with a temporary `targets.yaml`. Suggested: `filters.entry_level_anywhere: [intern, new grad, ...]`, where a title matching one of these skips the location check.
   4. **Titles without seniority flood triage.** Several large boards name mid-level roles without "senior": the first filter kept about 1,500 jobs, and tightening it still left about 1,100. Suggested: in `fetch`, drop a posting whose JD states `N+ years` with N > `max_years_required` before it reaches the tracker.
@@ -95,7 +95,7 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 - **Four submit checks are enforced only by the skill**, not code:
   1. Every required field was answered from facts.
   2. No CAPTCHA, login or account creation appeared.
-  3. No attestation or consent item is on the form.
+  3. No consent or attestation item was left for the user (`auto_consent`, hard rule 6).
   4. A confirmation page appeared after submit.
 - **Skill-only master check:** comparing the master's look with the user's original (layout, link styling, entry order). The code checks only page count, links and section titles.
 - **Skill-only resume rules:** setting a job to `prepared` only after a one-page build (the stage and submit checks back this up), and keeping at least one bullet per job.

@@ -121,6 +121,7 @@ apply_policy:
   auto_submit: false         # true = submit automatically when every check passes
   daily_submit_cap: 5        # most submissions per day (null = no limit)
   only_verdict: apply        # only jobs rated "apply" are auto-submitted
+  auto_consent: false        # true = tick consent checkboxes (privacy, terms, recording) for you
   hold:                      # never auto-submitted
     companies: []
     job_ids: []
@@ -136,10 +137,14 @@ Even with it on, a job is submitted only if **all** of these hold:
 | That PDF is exactly one page (counted at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
 | Every required field was answered from your profile, with nothing guessed | the skill |
 | No CAPTCHA, login or account creation appeared | the skill |
-| The form has no attestation or consent item, such as "these answers reflect my own thinking", interview-recording consent or a privacy acknowledgement. Claude never ticks these; they are left for you | the skill |
+| No consent or attestation checkbox was left for you (see below) | the skill |
 | A confirmation page appears after submit (otherwise it stops and tells you). If the form emails you a verification code first, Claude waits for you to enter it | the skill |
 
 Every submission is written to `submissions.log` exactly once.
+
+**Consent checkboxes.** Many forms ask you to acknowledge a privacy notice, accept terms, or consent to interview recording or AI note-taking. With `auto_consent: false` (the default), Claude leaves all of these for you, so those forms wait for you. With `auto_consent: true`, Claude ticks them for you and lists each one in that job's `answers.md`. Claude asks before changing it, the same as `auto_submit`.
+
+One kind is never ticked for you: a statement that the answers are your own work, or that no AI was used, when Claude wrote any answer on that form. That would be a false statement in your name. Read the answers, then tick it yourself.
 
 ## Why pilotfish for the browser
 
@@ -164,7 +169,7 @@ Two days of running the full pipeline:
 - **Application forms:** written for Greenhouse, Lever and Ashby forms. Other forms are filled on a best-effort basis, and anything unclear is left for you. Workday applications usually need an account, so job-pilot stops there and hands over to you.
 - **Links in your resume:** read from PDF and Word files, but so far tested mostly on LaTeX-made PDFs. Check the links `init` shows you.
 - **Master resume checks:** in code, `build_resume` refuses a master that lacks a link from `facts.yaml` or a section the fact-checker relies on, and warns when the master has more pages than your original. Comparing how the two look is left to Claude (the skill), so look at the draft before you approve it.
-- **Checkboxes that speak for you:** some forms ask you to confirm the answers "reflect your own experience and thinking", to consent to AI note-taking in interviews, or to acknowledge a privacy notice. Claude never ticks these, so a form with one is never auto-submitted: it's left filled for you. If Claude wrote any free-text answers, read them before you tick and submit.
+- **Checkboxes that speak for you:** consents and acknowledgements are ticked only with `auto_consent: true`. A statement that the answers are your own work is never ticked if Claude wrote any of them, so that form waits for you. See [Auto-submit](#auto-submit).
 - **Email verification codes:** some Greenhouse forms send a code to your email after submit. Claude asks you to enter it in the open tab and never reads your inbox. The application goes through once you do.
 - **One application per company:** some companies accept only one application per program (e.g. one new-grad role across all locations). job-pilot doesn't detect this yet, so pick the location you want before it applies.
 - **Filters are AND, not OR:** a job must pass both the title filter and the location filter. You can't yet say "entry-level roles anywhere, plus any role near me"; run `find` twice with different `targets.yaml` settings instead.

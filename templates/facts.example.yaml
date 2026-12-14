@@ -109,6 +109,7 @@ apply_policy:
   auto_submit: false
   daily_submit_cap: 5                # null = no cap
   claude_writes_free_text: false     # true = free-text/opinion answers are written from your facts only
+  auto_consent: false                # true = consent/acknowledgement checkboxes (privacy, terms, recording) are ticked for you
   only_verdict: apply
   submission_log: submissions.log
   hold:                              # never auto-submitted
