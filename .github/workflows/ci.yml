@@ -25,8 +25,19 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      # Resume build tests skip when tectonic is not installed.
-      - run: uv run pytest -q
+      # tectonic builds the resume PDFs; its TeX bundle downloads on first use, so cache it.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/Tectonic
+          key: ${{ runner.os }}-tectonic-${{ hashFiles('templates/*.tex') }}
+          restore-keys: |
+            ${{ runner.os }}-tectonic-
+      - uses: wtfjoke/setup-tectonic@v4
+      - run: tectonic --version
+      # Fail rather than silently skip the resume build tests if tectonic is missing.
+      - run: uv run pytest -q -rs
+        env:
+          JOB_PILOT_REQUIRE_TECTONIC: "1"
 
   validate:
     name: Plugin manifest
