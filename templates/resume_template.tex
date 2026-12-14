@@ -9,39 +9,51 @@
 % Conventions the fact-checker relies on (keep them):
 %   * Everything before the first \section is the HEADER (name, contacts). Never changed when tailoring.
 %   * \section{EDUCATION} is protected (identical in every tailored copy). Others may be reordered.
+%   * Keep the user's own section titles (e.g. WORK EXPERIENCE). EXPERIENCE and EDUCATION also match
+%     one common alias; for any other title, set resume_keep_entries / resume_protected_sections in
+%     facts.yaml to the titles used here.
 %   * Every bullet is an \item inside itemize. Tailoring may drop bullets, never add them.
 %   * Jobs use \entry{Role}{Dates}{Organization}{Location}. Every \entry in EXPERIENCE stays in
 %     every tailored copy, unchanged; only its bullets may be dropped. Whole projects may be dropped.
 %   * Link the organization's name if the resume does: \entry{..}{..}{\href{URL}{Example Corp}}{..}.
 %   * Project titles use \projhead{Name}{URL or empty}{one-line tagline}.
-%   * Keep URLs in \href{...}{...}.
+%   * Keep URLs in \href{...}{...}, on text a reader can see is a link (colored, a name or the URL
+%     itself), never on a tiny word like "link".
+% Layout: keep a 1-page source resume on 1 page. Tighten margins, spacing or font size; don't cut content.
+%   `article` accepts only 10pt, 11pt or 12pt. For 10.5pt, put \fontsize{10.5pt}{12.6pt}\selectfont
+%   right after \begin{document}.
 % Compile with: tectonic master.tex   (XeTeX: Unicode text, so ATS parsers can extract it)
 % Use letterpaper or a4paper for your region.
 
 \documentclass[11pt,letterpaper]{article}
 \usepackage{fontspec}   % Latin Modern, real Unicode text
-\usepackage[margin=0.6in,top=0.5in,bottom=0.5in]{geometry}
+\usepackage[left=0.5in,right=0.5in,top=0.4in,bottom=0.4in]{geometry}
 \usepackage{enumitem}
 \usepackage{titlesec}
-\usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
+\usepackage{hyperref}
+% Links are blue so a reader can see them (no hidelinks: an invisible link looks missing).
+\definecolor{linkblue}{RGB}{20,40,230}
+\hypersetup{colorlinks=true, urlcolor=linkblue, linkcolor=linkblue}
 
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
 
 \titleformat{\section}{\large\bfseries\scshape}{}{0pt}{}[\vspace{-6pt}\rule{\linewidth}{0.4pt}]
-\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\section}{0pt}{5pt}{3pt}
 
-\setlist[itemize]{leftmargin=1.2em, itemsep=1pt, topsep=2pt, parsep=0pt, label=\textbullet}
+\setlist[itemize]{leftmargin=1.1em, itemsep=0pt, topsep=1pt, parsep=0pt, label=\textbullet}
 
 % \entry{Role or degree}{Dates}{Organization}{Location}
 \newcommand{\entry}[4]{%
   \textbf{#1} \hfill #2 \\
   \textit{#3} \hfill \textit{#4}\par}
 % \projhead{Project name}{URL (may be empty)}{One-line tagline}
+% With a URL, the project name itself is the (blue) link. To also show a label on the right, add
+% \hfill\href{#2}{...} with a word that is true for every project's URL (GitHub only for GitHub repos).
 \newcommand{\projhead}[3]{%
-  \textbf{#1}\ifx&#2&\else\ \textbar\ \href{#2}{\small link}\fi\ -- \textit{#3}\par}
+  \ifx&#2&\textbf{#1}\else\href{#2}{\textbf{#1}}\fi\ -- \textit{#3}\par}
 
 \begin{document}
 

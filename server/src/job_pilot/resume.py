@@ -66,7 +66,8 @@ def strip_comments(tex: str) -> str:
 
 
 def body(tex: str) -> str:
-    m = re.search(r"\\begin\{document\}(.*)\\end\{document\}", tex, re.S)
+    """The document body, comments stripped (a `\\begin{document}` inside a comment doesn't count)."""
+    m = re.search(r"\\begin\{document\}(.*)\\end\{document\}", strip_comments(tex), re.S)
     if not m:
         raise ResumeError("No \\begin{document}...\\end{document} found")
     return m.group(1)
