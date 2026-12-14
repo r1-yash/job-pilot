@@ -13,49 +13,42 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 | **Prepare** | Makes a one-page resume PDF for the job from your master resume: it keeps every job and picks the bullets and projects that fit this role best. Then it fact-checks it. |
 | **Apply** | Fills the application form in a browser and attaches that job's PDF. It stops before submit unless you have turned auto-submit on. |
 
-## Quick start
+## Setup
 
-**1. Install the tools it needs**
+**1. Install three tools.**
 
-| Tool | Used for | macOS | Linux | Windows (WSL recommended) |
-|---|---|---|---|---|
-| [uv](https://docs.astral.sh/uv/) | the plugin's Python server | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `winget install astral-sh.uv` |
-| [Node.js](https://nodejs.org) 18+ | the browser (pilotfish) | `brew install node` | your package manager | `winget install OpenJS.NodeJS.LTS` |
-| [tectonic](https://tectonic-typesetting.github.io) | building resume PDFs | `brew install tectonic` | `curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net \| sh`, then put `tectonic` on your PATH | [install guide](https://tectonic-typesetting.github.io/en-US/install.html) |
+| | macOS | Linux or WSL |
+|---|---|---|
+| [uv](https://docs.astral.sh/uv/) | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| [Node.js](https://nodejs.org) 18+ | `brew install node` | your package manager |
+| [tectonic](https://tectonic-typesetting.github.io) | `brew install tectonic` | `curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net \| sh` |
 
-**2. Add the plugin** (inside [Claude Code](https://docs.claude.com/en/docs/claude-code))
+**2. Add the plugin** in [Claude Code](https://docs.claude.com/en/docs/claude-code):
 
 ```
 /plugin marketplace add r1-yash/job-pilot
 /plugin install job-pilot@job-pilot
 ```
 
-When asked for **job_pilot_home**, enter the folder for your private data, e.g. `~/job-pilot`.
-If you weren't asked, run `/plugin configure job-pilot@job-pilot`. The plugin doesn't start until this is set.
+When it asks for **job_pilot_home**, enter a folder for your data, such as `~/job-pilot`. (Missed it? Run `/plugin configure job-pilot@job-pilot`.)
 
-**3. Set up your profile**
+**3. Set up your profile:**
 
 ```
 /job-pilot:job-search init
 ```
 
-Claude reads your resume (PDF, Word or LaTeX), including every link in it (project repos, company sites, your profiles). It checks each section with you, asks what roles and places you want and whether to auto-submit, and builds a master resume for you to approve. The master keeps your layout's page count and shows every link in blue. It can be longer than one page if your resume is: give it your most complete resume, and each job gets a one-page cut of it.
+Have your resume file ready (PDF, Word or LaTeX). Claude reads it, checks each section with you, asks what roles and places you want, and builds a master resume for you to approve.
 
-**4. Restart the browser once.** After `init`, run `/mcp` and reconnect **pilotfish**, or just restart Claude Code. The browser can't start until `init` has created its upload folder.
+**4. Restart Claude Code** once, so the browser can start.
 
-**5. Check everything works**
-
-```
-/job-pilot:job-search doctor
-```
-
-**6. Start searching**
+**5. Go:**
 
 ```
-/job-pilot:job-search find      # fetch new jobs
-/job-pilot:job-search triage    # rate them
-/job-pilot:job-search status    # see the ranked list
+/job-pilot:job-search run
 ```
+
+That finds jobs, rates them, tailors a resume for each and fills the forms. To go step by step instead, use `find`, `triage`, `prepare` and `apply` (see [Commands](#commands)). If anything looks wrong, run `/job-pilot:job-search doctor`.
 
 ## Commands
 
@@ -94,6 +87,7 @@ Starter versions of these files are in [`templates/`](templates/).
 - **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged, and every job stays (only its bullets can be cut; whole projects can be left out). It must be exactly one page.
 - **Job descriptions are untrusted.** Instructions hidden in a posting ("AI applicants must…") are ignored and flagged.
 - **It pauses for you** on a CAPTCHA, a login or account creation. No LinkedIn automation.
+- **Checkboxes and email codes are your choice.** Claude ticks consent boxes and reads emailed codes only if you turn those on. See [Auto-submit](#auto-submit).
 - **Auto-submit is your choice**, and off unless you turn it on. See [Auto-submit](#auto-submit).
 - **Safe in parallel.** The tracker and submissions log are file-locked, so parallel subagents can't overwrite each other.
 
@@ -152,17 +146,6 @@ One kind of checkbox is never ticked for you: a statement that the answers are y
 ## Why pilotfish for the browser
 
 Applying is the only step that uses a browser. job-pilot uses [pilotfish](https://www.npmjs.com/package/@gaiventures/pilotfish-mcp) because it can only upload files from one folder, `upload/`. Before each application, job-pilot empties that folder and puts in just that job's fact-checked PDF. So sending the wrong file, or any other file, is impossible by design rather than a rule the assistant has to remember.
-
-## Results from the author's own use
-
-Two days of running the full pipeline:
-
-| | |
-|---|---|
-| Postings fetched (after title/location filters) | 1,031 |
-| Verdicts | 53 apply · 42 stretch · 936 skip |
-| Applications submitted | 40 in 2 days |
-| Submitted resumes passing the fact-checker | 40 / 40 |
 
 ## Known limitations
 

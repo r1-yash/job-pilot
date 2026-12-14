@@ -1,6 +1,6 @@
 # HANDOFF
 
-Where job-pilot stands, for the next person (or session) picking it up. Last updated 2026-12-14.
+Where job-pilot stands, for the next person (or session) picking it up. Last updated 2026-12-15.
 
 ## State
 
@@ -48,7 +48,10 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 **Skill** (`skills/job-search/SKILL.md`)
 - Modes: init, doctor, find, triage, status, prepare, apply and run.
 - Hard rules 1–7.
-- `init` asks whether the user wants auto-submit on or off. Claude changes that setting only when the user asks.
+- `init` asks about three `apply_policy` settings. Claude changes each only when the user asks, and each defaults to `false`:
+  - `auto_submit`: Claude clicks submit when every check passes.
+  - `auto_consent`: Claude ticks consent and acknowledgement items (privacy, terms, recording) and records them in `answers.md`. A statement that the answers are the user's own work is never ticked if Claude wrote any of them.
+  - `auto_verify_code`: Claude reads the one code message the job board emails after submit, through an email connector, and types the code. SMS codes stay with the user.
 
 **CI** (`.github/workflows/ci.yml`)
 - Runs on pushes and pull requests to `main`.
@@ -57,7 +60,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
-- README: CI badge, status, quick start, commands, data layout, guardrails, how memory works, auto-submit, why pilotfish, known limitations, developer notes.
+- README: CI badge, status, a five-step setup, commands, data layout, guardrails, how memory works, auto-submit (with consent and code settings), why pilotfish, known limitations, developer notes. By the author's choice it holds no run statistics.
 
 ## First live run (2026-12-14)
 
@@ -92,6 +95,7 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 - **Filters can't combine** "entry-level anywhere" with "anything at home or remote" (finding 3).
 - **PDF link reading** is tested only on PDFs made by tectonic and pypdf. Resumes exported from Word, Google Docs or Canva may place links differently.
 - **`auto_submit` can't be code-enforced against an edit to `facts.yaml`.** The skill forbids Claude from turning it on, but the setting is a plain file.
+- **`auto_verify_code` is untested live.** It depends on an email connector in the user's session and on the board's email reaching the inbox quickly.
 - **Four submit checks are enforced only by the skill**, not code:
   1. Every required field was answered from facts.
   2. No CAPTCHA, login or account creation appeared.
@@ -104,7 +108,6 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 - **Workday** fetching depends on each tenant's search endpoint and facets. Some tenants may need their own search terms. Workday applications usually need an account, so `apply` stops there.
 - **CI's tectonic cache doesn't save.** `~/.cache/Tectonic` isn't where tectonic writes on the runner, so each run downloads about 43 MB again (about a minute). Harmless. Fix if wanted: set `TECTONIC_CACHE_DIR: ${{ runner.temp }}/tectonic-cache` on the job and cache that path (tectonic 0.17 honors it; checked locally).
 - **`check_personal_data.py` crashes on non-UTF-8 diff text.** `.gitattributes` marks `*.pdf` binary, which covers the PDF fixtures; other binary types would need the same.
-- **README "Results from the author's own use"** comes from the author's private setup and can't be checked from this repo.
 
 ## Decided, not doing
 
@@ -113,7 +116,7 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 ## Next steps to v0.1.1, in order
 
 1. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
-2. **Fresh-install run-through** on a clean machine or user account: install from GitHub, then `init` with real resumes (PDF from Word or Google Docs, and DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply` with auto-submit off. Fix what breaks.
+2. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
 3. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
 4. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
 5. **Tag `v0.1.1`** and publish a GitHub release with short notes.

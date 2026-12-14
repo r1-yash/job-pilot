@@ -61,9 +61,14 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - Every `\entry` in a `resume_keep_entries` section (default EXPERIENCE) must stay unchanged. Whole projects may be dropped.
   - Only `RESUME_FACT_KEYS` of facts.yaml widen the vocabulary.
   - A `not_skills` term that is new in the tailored resume is an error.
-- **The submit gate** (`gate.py`) is code-enforced. Keep the remaining checks (every field answered from facts, no CAPTCHA, a confirmation page) in the skill, and say which is which in the README.
-- **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help.
-- **Commits:** small and staged by topic, messages in the imperative mood.
+- **The submit gate** (`gate.py`) is code-enforced. Keep the remaining checks in the skill, and say which is which in the README's auto-submit table:
+  - every field answered from facts;
+  - no CAPTCHA, login or account step;
+  - no consent or attestation item left for the user (`auto_consent`);
+  - a confirmation page, after a verification code if one is asked for (`auto_verify_code`).
+- **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
+- **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help. Keep README setup to a few short steps. Don't put run statistics in the README.
+- **Commits:** small and staged by topic, messages in the imperative mood. Push straight to `main` (no pull requests), then check that CI passes on both Python versions.
 
 ## Testing the plugin locally
 
