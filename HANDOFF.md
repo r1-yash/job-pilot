@@ -59,9 +59,38 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 **Docs**
 - README: CI badge, status, quick start, commands, data layout, guardrails, how memory works, auto-submit, why pilotfish, known limitations, developer notes.
 
+## First live run (2026-12-14)
+
+The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0, everything after on 0.1.1, with a real one-page PDF resume.
+
+- **What went well:**
+  - `extract_resume_text` found every link, including ones hidden behind the word "GitHub" and inline links in bullets.
+  - The fact-checker passed both tailored resumes, and both builds were one page.
+  - `submit_check`, `stage_upload` and `submit_log` behaved as designed.
+- **What it led to in 0.1.1:**
+  - On 0.1.0 the template turned a one-page resume into two pages and hid the project links (`hidelinks` on a tiny "link" word).
+  - Renaming a section to WORK EXPERIENCE silently disabled the keep-every-job check.
+  - Fixed by blue `colorlinks`, the `resume_source` page comparison, the master link check, section aliases, and a missing section now being an error.
+- **Results:**
+  - 38 company boards; 37 answered.
+  - 166 jobs were fetched in two passes (see the filter gap below), and 10 were triaged by hand: 2 apply, 8 skip.
+  - One application was submitted on a Greenhouse board embedded in a company's own careers site. Auto-submit was on, the `submit_check` was OK, and the confirmation page appeared.
+  - One application was filled on Ashby and handed to the user, because the form had attestation and consent items (see below).
+- **Findings, all still open:**
+  1. **Attestation and consent checkboxes.** Some forms require "I confirm the answers reflect my own experience and thinking", consent to AI note-taking in interviews, or a privacy acknowledgement. When Claude wrote the free text, Claude must not tick these. The skill doesn't say so yet. Rule to add: any attestation, consent or "I certify" item is left for the user, so the job is not auto-submitted. **Safety; do first.**
+  2. **Email verification codes.** After submit, an embedded Greenhouse form asked for an 8-character code sent to the candidate's email. pilotfish handed the step to the user. The skill should name this step next to CAPTCHA, login and account creation.
+  3. **The filters can't OR entry-level titles anywhere with any title at home or remote.** `make_filter` ANDs title and location, so the run used two fetches with a temporary `targets.yaml`. Suggested: `filters.entry_level_anywhere: [intern, new grad, ...]`, where a title matching one of these skips the location check.
+  4. **Titles without seniority flood triage.** Several large boards name mid-level roles without "senior": the first filter kept about 1,500 jobs, and tightening it still left about 1,100. Suggested: in `fetch`, drop a posting whose JD states `N+ years` with N > `max_years_required` before it reaches the tracker.
+  5. **One application per company.** One Ashby board allows a single new-grad application across all its locations. Triage should flag such limits, and `prepare` should look for other tracked roles at the same company first.
+  6. **Pay fields.** When a JD states a pay range, a required pay field should use that range, never a lower stored or delegated figure.
+  7. **Workday HTTP 429.** One large Workday tenant rate-limited every fetch. `fetch.py` needs backoff and retry for Workday.
+  8. **Board slugs.** 12 of 40 first-guess slugs were wrong. Several companies use an unexpected slug (a dotted one such as `name.ai`), another ATS than the guess (Workday, SmartRecruiters), or an unsupported one (Darwinbox, their own ATS). Checking the company's own careers page in the browser found the right board. `init` could do this lookup in the browser when `fetch_jobs dry_run` returns 404.
+
 ## Known gaps
 
-- **Never tested as a stranger would install it.** Nobody has run `/plugin marketplace add r1-yash/job-pilot` on a clean machine and gone through `init` → `doctor` → `find` → `triage` → `prepare` → `apply`.
+- **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
+- **Attestation, consent and email-verification steps** on application forms aren't covered by the skill yet (findings 1 and 2 above).
+- **Filters can't combine** "entry-level anywhere" with "anything at home or remote" (finding 3).
 - **PDF link reading** is tested only on PDFs made by tectonic and pypdf. Resumes exported from Word, Google Docs or Canva may place links differently.
 - **`auto_submit` can't be code-enforced against an edit to `facts.yaml`.** The skill forbids Claude from turning it on, but the setting is a plain file.
 - **Three submit checks are enforced only by the skill**, not code:
@@ -83,9 +112,19 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## Next steps to v0.1.1, in order
 
-1. **Fresh-install run-through** on a clean machine or user account: install from GitHub, then `init` with real resumes (PDF from Word or Google Docs, and DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply` with auto-submit off. Fix what breaks.
-2. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
-3. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-4. **Tag `v0.1.1`** and publish a GitHub release with short notes.
+1. **Skill: attestation, consent and verification steps** (findings 1 and 2). Add them to hard rule 6 and to apply step 5, so these items are left for the user and a job with them is never auto-submitted. Add matching rows to the README's auto-submit table.
+2. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
+3. **Fresh-install run-through** on a clean machine or user account: install from GitHub, then `init` with real resumes (PDF from Word or Google Docs, and DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply` with auto-submit off. Fix what breaks.
+4. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
+5. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
+6. **Tag `v0.1.1`** and publish a GitHub release with short notes.
 
-Later: more ATS boards (iCIMS, Recruitee), the CI cache fix, native Windows.
+Later:
+- `filters.entry_level_anywhere` (finding 3)
+- the pre-triage years filter (finding 4)
+- one-application-per-company limits (finding 5)
+- pay fields from the posted range (finding 6)
+- a browser fallback for board lookup in `init` (finding 8)
+- more ATS boards (iCIMS, Recruitee, Darwinbox)
+- the CI cache fix
+- native Windows
