@@ -129,6 +129,7 @@ Even with it on, a job is submitted only if **all** of these hold:
 | Auto-submit is on, the job is rated `apply`, its resume is ready | code (`submit_check`) |
 | Under today's cap, not on hold, not submitted before | code (`submit_check`) |
 | The upload folder holds exactly this job's fact-checked PDF | code (`stage_upload`, `submit_check`) |
+| That PDF is exactly one page (counted at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
 | Every required field was answered from your profile, with nothing guessed | the skill |
 | No CAPTCHA, login or account creation appeared | the skill |
 | A confirmation page appears after submit (otherwise it stops and tells you) | the skill |

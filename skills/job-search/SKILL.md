@@ -223,7 +223,7 @@ Only for jobs whose verdict is **apply** or **stretch**. Otherwise, say so and s
 3. Call `build_resume job_id=<job_id>`. It fact-checks the `.tex` against the master and `facts.yaml`, then compiles `jobs/<job_id>/<Name>_Resume.pdf`.
    - **ERROR:** fix the `.tex`, never the checker. If a flagged item is genuinely true but missing from the facts, ask the user, add it to `facts.yaml` (`notes:` or the right section), then rerun.
    - **WARN** (new wording): read every word yourself and confirm the meaning hasn't changed.
-   - **Not 1 page:** tighten the layout or drop a low-relevance bullet.
+   - **Not 1 page** (`Build FAILED`): no resume PDF is made, only `<Name>_Resume_DRAFT_<n>pages.pdf` for reference. Tighten the layout or drop a low-relevance bullet, then build again. Never upload or send the draft.
 4. Read the PDF to check it visually.
 5. Write `jobs/<job_id>/answers.md`. It holds:
    - a table of likely form fields, each with an answer and its `facts.yaml` source;
@@ -231,7 +231,7 @@ Only for jobs whose verdict is **apply** or **stretch**. Otherwise, say so and s
    - optionally, a short free-text draft (e.g. why this company), built only from resume facts.
 
    Re-read the draft against the resume; it's easy to overstate there.
-6. Call `tracker_set` with `{"status": "prepared"}`. Show the user where the PDF is, a summary of what was reordered or dropped and why, and the list of ASK fields. After they answer, save the answers to `facts.yaml` > `answers`.
+6. Only after `build_resume` printed `Built ... (1 page)`, call `tracker_set` with `{"status": "prepared"}`. After a failed build, the job is not prepared. Show the user where the PDF is, a summary of what was reordered or dropped and why, and the list of ASK fields. After they answer, save the answers to `facts.yaml` > `answers`.
 
 The deliverable is always the PDF. Never hand the user markdown or `.tex` as the resume. **It must be exactly one page.** This is non-negotiable.
 
