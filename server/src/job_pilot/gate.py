@@ -5,6 +5,7 @@ submit_check enforces facts.yaml apply_policy and the upload folder:
   - verdict is only_verdict (default apply), status is prepared or filled
   - under daily_submit_cap (if set), not on hold, not already in submissions.log
   - upload/ holds exactly one file, byte-identical to this job's tailored PDF
+  - that PDF is exactly one page (counted again here, not trusted from build_resume)
 "Every field was answered from facts.yaml" can't be checked by code: the skill enforces it.
 """
 from __future__ import annotations
@@ -44,6 +45,17 @@ def is_logged(entries: list[list[str]], job_id: str) -> bool:
 
 
 # ---------------------------------------------------------------- job PDF and upload folder
+def one_page_problem(pdf: Path) -> str | None:
+    """None if the PDF is exactly one page, else why not. Never trusts the build step."""
+    try:
+        pages = resume.pdf_pages(pdf)
+    except resume.ResumeError as e:
+        return str(e)
+    if pages != 1:
+        return f"{pdf.name} is {pages} pages; a resume must be exactly 1 page (cut content and run build_resume again)"
+    return None
+
+
 def job_pdf(job_id: str, facts: dict) -> Path | None:
     d = paths.job_dir(job_id)
     preferred = d / resume.pdf_name(facts)
@@ -65,7 +77,7 @@ def upload_problem(job_id: str, facts: dict) -> str | None:
         return f"upload folder must hold exactly this job's PDF, it holds {len(files)} file(s) (run stage_upload)"
     if files[0].name != pdf.name or not filecmp.cmp(files[0], pdf, shallow=False):
         return "the file in the upload folder is not this job's PDF (run stage_upload)"
-    return None
+    return one_page_problem(files[0])
 
 
 def stage_upload(job_id: str) -> str:
@@ -85,6 +97,9 @@ def stage_upload(job_id: str) -> str:
         return f"ERROR: jobs/{job_id}/ has no tailored resume.tex and PDF. Run prepare (build_resume) first."
     if tex.stat().st_mtime > pdf.stat().st_mtime:
         return f"ERROR: {tex.name} changed after {pdf.name} was built. Run build_resume({job_id!r}) again."
+    pages = one_page_problem(pdf)
+    if pages:
+        return f"ERROR: {pages}. Nothing was staged."
     master = resume.master_path(facts)
     if not master.exists():
         return f"ERROR: master resume {master} not found."

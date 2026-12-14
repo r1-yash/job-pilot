@@ -3,12 +3,19 @@ from __future__ import annotations
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 import yaml
 
 from conftest import make_row
 from job_pilot import gate, paths, tracker
+
+# Pre-made blank PDFs (made with pypdf), so the page checks run without tectonic.
+FIXTURES = Path(__file__).parent / "fixtures"
+ONE_PAGE = (FIXTURES / "one_page.pdf").read_bytes()
+ONE_PAGE_B = (FIXTURES / "one_page_b.pdf").read_bytes()   # also one page, different bytes
+TWO_PAGES = (FIXTURES / "two_pages.pdf").read_bytes()
 
 MASTER = (paths.TEMPLATES / "resume_template.tex").read_text()
 JOB = "examplecorp__1"
@@ -22,7 +29,7 @@ def write_policy(home, **policy):
     (home / "facts.yaml").write_text(yaml.safe_dump(facts))
 
 
-def prepared_job(home, job_id=JOB, pdf_bytes=b"%PDF-1.4 tailored", **row):
+def prepared_job(home, job_id=JOB, pdf_bytes=ONE_PAGE, **row):
     (home / "resume").mkdir(exist_ok=True)
     (home / "resume" / "master.tex").write_text(MASTER)
     d = home / "jobs" / job_id
@@ -108,12 +115,12 @@ def test_upload_must_hold_exactly_this_pdf(ready):
     (ready / "upload" / "other.pdf").write_bytes(b"x")
     assert "exactly this job's PDF" in gate.submit_check(JOB)
     (ready / "upload" / "other.pdf").unlink()
-    (ready / "upload" / "Resume.pdf").write_bytes(b"%PDF-1.4 a different resume")
+    (ready / "upload" / "Resume.pdf").write_bytes(ONE_PAGE_B)
     assert "not this job's PDF" in gate.submit_check(JOB)
 
 
 def test_another_jobs_pdf_is_rejected(ready):
-    prepared_job(ready, "othercorp__2", pdf_bytes=b"%PDF-1.4 other job")
+    prepared_job(ready, "othercorp__2", pdf_bytes=ONE_PAGE_B)
     assert gate.stage_upload("othercorp__2").startswith("Staged")
     assert "not this job's PDF" in gate.submit_check(JOB)
 
@@ -205,3 +212,29 @@ def test_stage_upload_refuses_subfolders(home):
     prepared_job(home)
     (home / "upload" / "keep").mkdir()
     assert "contains folders" in gate.stage_upload(JOB)
+
+
+# ---------------------------------------------------------------- one page, checked independently
+def test_stage_upload_refuses_two_page_pdf(home):
+    write_policy(home)
+    prepared_job(home, pdf_bytes=TWO_PAGES)
+    (home / "upload" / "old.pdf").write_bytes(ONE_PAGE_B)
+    out = gate.stage_upload(JOB)
+    assert out.startswith("ERROR") and "2 pages" in out and "exactly 1 page" in out
+    assert [p.name for p in (home / "upload").iterdir()] == ["old.pdf"]   # nothing staged or removed
+
+
+def test_stage_upload_refuses_unreadable_pdf(home):
+    write_policy(home)
+    prepared_job(home, pdf_bytes=b"not a pdf")
+    out = gate.stage_upload(JOB)
+    assert out.startswith("ERROR") and "can't read" in out
+
+
+def test_submit_check_refuses_two_page_pdf(ready):
+    # Swap a 2-page file into both the job folder and upload/, bypassing stage_upload.
+    for p in (ready / "jobs" / JOB / "Resume.pdf", ready / "upload" / "Resume.pdf"):
+        p.write_bytes(TWO_PAGES)
+    out = gate.submit_check(JOB)
+    assert "BLOCK: Resume.pdf is 2 pages" in out and "Do NOT click submit" in out
+    assert not out.startswith("OK")

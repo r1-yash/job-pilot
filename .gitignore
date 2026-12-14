@@ -12,6 +12,7 @@ upload/
 memory/
 *.pdf
 !templates/*.pdf
+!server/tests/fixtures/*.pdf
 CLAUDE.md
 HANDOFF.md
 # ...except the repo's own developer notes at the root
