@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
 
@@ -9,6 +10,9 @@ import yaml
 from job_pilot import paths, resume
 
 MASTER = (paths.TEMPLATES / "resume_template.tex").read_text()
+# CI sets JOB_PILOT_REQUIRE_TECTONIC=1 so these tests fail there instead of being skipped.
+if os.environ.get("JOB_PILOT_REQUIRE_TECTONIC") and not shutil.which("tectonic"):
+    raise RuntimeError("JOB_PILOT_REQUIRE_TECTONIC is set but tectonic is not on PATH")
 needs_tectonic = pytest.mark.skipif(not shutil.which("tectonic"), reason="tectonic not installed")
 
 EXP_B1 = r"\item Built a REST API in Python and FastAPI that serves 12 internal dashboards."
@@ -205,6 +209,33 @@ def test_build_job_end_to_end(home):
     (jd / "resume.tex").write_text(MASTER.replace("12 internal", "120 internal"))
     out = resume.build_job("examplecorp__1")
     assert "FAILED" in out and "No PDF built" in out
+
+
+@needs_tectonic
+def test_build_job_over_one_page_fails_without_final_pdf(home):
+    write_facts(home)
+    (home / "resume").mkdir()
+    (home / "resume" / "master.tex").write_text(MASTER)
+    jd = home / "jobs" / "examplecorp__1"
+    jd.mkdir(parents=True)
+    (jd / "resume.tex").write_text(MASTER)
+    assert "(1 page)" in resume.build_job("examplecorp__1")
+    assert (jd / "Resume.pdf").exists()
+
+    # Same content plus a forced second page: passes the fact-check, fails the page rule.
+    (jd / "resume.tex").write_text(MASTER.replace(r"\end{document}", "\\newpage\\mbox{}\n\\end{document}"))
+    out = resume.build_job("examplecorp__1")
+    assert "Fact-check passed" in out
+    assert "ERROR Resume is 2 pages" in out and "Build FAILED" in out and "Do not mark the job prepared" in out
+    assert not (jd / "Resume.pdf").exists()            # the earlier good PDF is removed too
+    assert (jd / "Resume_DRAFT_2pages.pdf").exists()
+    assert resume.pdf_pages(jd / "Resume_DRAFT_2pages.pdf") == 2
+    assert not list(jd.glob("*Resume.pdf"))            # the gate's fallback glob can't pick the draft
+
+    # Fixing it builds the final PDF again and clears the draft.
+    (jd / "resume.tex").write_text(MASTER)
+    assert "(1 page)" in resume.build_job("examplecorp__1")
+    assert (jd / "Resume.pdf").exists() and not list(jd.glob("*DRAFT*"))
 
 
 def test_build_job_without_master(home):

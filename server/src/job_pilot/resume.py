@@ -237,15 +237,18 @@ def tectonic() -> str | None:
     return shutil.which("tectonic")
 
 
-def page_count(log: Path) -> int | None:
-    if not log.exists():
-        return None
-    m = re.search(r"Output written on .*?\((\d+) pages?", log.read_text(errors="ignore"))
-    return int(m.group(1)) if m else None
+def pdf_pages(pdf: Path) -> int:
+    """Page count of a PDF, read from the PDF itself. Raises ResumeError if it can't be read."""
+    from pypdf import PdfReader
+
+    try:
+        return len(PdfReader(str(pdf)).pages)
+    except Exception as e:  # pypdf raises several error types for corrupt files
+        raise ResumeError(f"can't read {pdf.name} as a PDF: {e}") from e
 
 
 def compile_pdf(tex_path: Path, out_pdf: Path) -> int:
-    """Compile with tectonic, move the PDF to out_pdf, return the page count."""
+    """Compile with tectonic, move the PDF to out_pdf, return its page count (read from the PDF)."""
     exe = tectonic()
     if not exe:
         raise ResumeError("tectonic not found. Install it (see README: macOS `brew install tectonic`, "
@@ -259,9 +262,8 @@ def compile_pdf(tex_path: Path, out_pdf: Path) -> int:
         if r.returncode != 0:
             errs = [l for l in (r.stdout + r.stderr).splitlines() if "error" in l.lower() or l.startswith("!")]
             raise ResumeError("LaTeX compile failed:\n" + "\n".join(errs[-15:] or [r.stderr[-1500:]]))
-        pages = page_count(build_dir / (tex_path.stem + ".log")) or 0
         shutil.move(str(build_dir / (tex_path.stem + ".pdf")), out_pdf)
-        return pages
+        return pdf_pages(out_pdf)
     finally:
         shutil.rmtree(build_dir, ignore_errors=True)
 
@@ -305,10 +307,26 @@ def build_job(job_id: str, check_only: bool = False) -> str:
     if check_only:
         return "\n".join(out)
     pdf = tex.parent / pdf_name(facts)
-    pages = compile_pdf(tex, pdf)
-    out.append(f"Built {pdf} ({pages} page{'s' if pages != 1 else ''})")
-    if pages != 1:
-        out.append(_one_page_msg(pages))
+    # Remove the outputs of earlier builds first, so a stale one-page PDF never sits next to a
+    # source that no longer fits.
+    for old in [pdf, *tex.parent.glob(f"{pdf.stem}_DRAFT_*pages.pdf")]:
+        old.unlink(missing_ok=True)
+    tmp = tex.parent / f"{pdf.stem}.building.pdf"
+    try:
+        pages = compile_pdf(tex, tmp)
+    except ResumeError:
+        tmp.unlink(missing_ok=True)
+        raise
+    if pages == 1:
+        tmp.replace(pdf)
+        out.append(f"Built {pdf} (1 page)")
+        return "\n".join(out)
+    draft = tex.parent / f"{pdf.stem}_DRAFT_{pages}pages.pdf"
+    tmp.replace(draft)
+    out.append(f"ERROR Resume is {pages} pages. It must be exactly 1 page: cut content (drop the least "
+               "relevant bullets) or tighten spacing, then build again.")
+    out.append(f"\nBuild FAILED. No resume PDF was made; the over-length draft is {draft.name}, for "
+               "reference only. Do not mark the job prepared.")
     return "\n".join(out)
 
 
