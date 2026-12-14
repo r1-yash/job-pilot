@@ -257,6 +257,35 @@ def test_two_alias_sections_are_ambiguous():
     assert resume.validate_master_source(master, keep=["WORK EXPERIENCE", "INTERNSHIPS"]) == []
 
 
+
+def test_fact_urls_and_normalizing():
+    facts = {"profile": {"github": "github.com/your-handle", "email": "you@example.com", "name": "Your Name"},
+             "projects": [{"name": "Node.js tool", "url": None, "stack": ["Node.js"],
+                           "inline_links": ["https://example.com/demo"],
+                           "bullets": ["See https://example.com/paper."]}],
+             "coding_profiles": {"leetcode": "leetcode.com/u/your-handle"},
+             "notes": ["Blog at https://example.com/blog (confirmed 2026-01-15)"]}
+    assert resume.fact_urls(facts) == ["github.com/your-handle", "https://example.com/demo",
+                                       "https://example.com/paper", "leetcode.com/u/your-handle"]
+    assert resume.norm_url("https://www.GitHub.com/your-handle/") == resume.norm_url("github.com/your-handle")
+
+
+def test_link_report():
+    facts = {"profile": {"github": "github.com/your-handle"},
+             "projects": [{"url": "https://github.com/your-handle/sample-project"}]}
+    links = [("github.com/your-handle", "https://github.com/your-handle", ""),
+             ("link", "https://github.com/your-handle/sample-project", "")]
+    errors, warnings, table = resume.link_report(facts, links, MASTER)
+    assert errors == [] and len(warnings) == 1 and "sits only on \"link\"" in warnings[0]
+    assert '  "link" -> https://github.com/your-handle/sample-project' in table
+    # the same URL also on a project name: visible enough
+    errors, warnings, _ = resume.link_report(facts, links + [("Sample Project", links[1][1], "")], MASTER)
+    assert warnings == []
+    errors, warnings, _ = resume.link_report(facts, links[:1], MASTER.replace("{hyperref}", "[hidelinks]{hyperref}"))
+    assert len(errors) == 1 and "sample-project" in errors[0]
+    assert any("hidelinks" in w for w in warnings)
+
+
 # ---------------------------------------------------------------- build (needs tectonic)
 def write_facts(home, **kw):
     f = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
@@ -293,10 +322,56 @@ def test_build_master_accepts_a_longer_master(home):
     long = MASTER.replace(r"\end{document}", "\\newpage\\mbox{}\n\\end{document}")
     (home / "resume" / resume.DRAFT_NAME).write_text(long)
     out = resume.build_master()
-    assert "(2 pages)" in out and "That's fine" in out and "approve" in out
+    assert "(2 pages)" in out and "approve" in out and "That's fine" not in out
+    assert "Compare it with the user's original resume" in out and "resume_source" in out
     assert not (home / "resume" / "master.tex").exists()     # still needs the user's approval
     assert "Saved as master" in resume.build_master(approved=True)
     assert (home / "resume" / "master.tex").read_text() == long
+
+
+
+@needs_tectonic
+def test_master_page_regression(home):
+    """A 1-page source that became a 2-page master is a layout problem, and the build says so."""
+    write_facts(home, resume_source=str(FIXTURES / "links.pdf"))     # a 1-page PDF
+    (home / "resume").mkdir()
+    long = MASTER.replace(r"\end{document}", "\\newpage\\mbox{}\n\\end{document}")
+    (home / "resume" / resume.DRAFT_NAME).write_text(long)
+    out = resume.build_master()
+    assert "WARN  The master is 2 pages but the source resume was 1" in out
+    assert "That's fine" not in out and "approve" in out
+
+
+@needs_tectonic
+def test_template_with_example_facts_has_no_link_errors(home):
+    write_facts(home)
+    (home / "resume").mkdir()
+    (home / "resume" / resume.DRAFT_NAME).write_text(MASTER)
+    out = resume.build_master()
+    assert "ERROR" not in out and "WARN" not in out, out
+    assert '"Sample Project" -> https://github.com/your-handle/sample-project' in out
+
+
+@needs_tectonic
+def test_master_link_check(home):
+    f = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
+    f["projects"][0]["url"] = "https://github.com/your-handle/other-project"
+    (home / "facts.yaml").write_text(yaml.safe_dump(f))
+    (home / "resume").mkdir()
+    draft = home / "resume" / resume.DRAFT_NAME
+    draft.write_text(MASTER)
+    out = resume.build_master()
+    assert "ERROR facts.yaml URL https://github.com/your-handle/other-project is not a link" in out
+    assert "Don't show this draft" in out
+    out = resume.build_master(approved=True)
+    assert "Not saved as the master" in out and not (home / "resume" / "master.tex").exists()
+
+    # the URL is there now, but only on the word "link"
+    draft.write_text(MASTER.replace(r"\section{SKILLS}",
+                                    "\\href{https://github.com/your-handle/other-project}{link}\n\\section{SKILLS}"))
+    out = resume.build_master()
+    assert "ERROR" not in out
+    assert "WARN  The link to github.com/your-handle/other-project sits only on \"link\"" in out
 
 
 @needs_tectonic

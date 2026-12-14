@@ -128,8 +128,11 @@ def build_resume(job_id: str | None = None, check_only: bool = False, master: bo
     the build FAILS: no resume PDF is made, only a *_DRAFT_<n>pages.pdf; drop bullets or projects.
 
     Master mode (master=true, used only by init): compiles resume/master.draft.tex (or the master)
-    with no fact-check. The master may be longer than one page. Pass approved=true ONLY after the user has
-    looked at the rendered PDF and approved it: the draft then becomes the master.
+    with no fact-check. The master may be longer than one page only for more content, not looser layout:
+    it WARNs when it has more pages than facts.yaml `resume_source`. It lists every link (anchor -> URL),
+    WARNs on a link only on a tiny or generic word, and ERRORs if a facts.yaml URL isn't a link in the PDF
+    (approval is then refused). Pass approved=true ONLY after the user has looked at the rendered PDF
+    and approved it: the draft then becomes the master.
 
     Args:
         job_id: the job whose tailored resume.tex to check and build.

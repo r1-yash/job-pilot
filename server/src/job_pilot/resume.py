@@ -20,6 +20,11 @@ ERRORS (block the PDF):
 WARNINGS (shown for review, do not block):
   - new ordinary lowercase words (rewording)
 Layout changes in the preamble (margins, spacing) are allowed and not checked.
+
+The MASTER (build_master) isn't fact-checked: it is the source of truth. Its build reports, though:
+  - ERROR (refuses approval): a facts.yaml URL that isn't a link in the PDF
+  - WARN: more pages than the source resume (facts.yaml `resume_source`), a link only on a tiny or
+    generic word, hidelinks
 """
 from __future__ import annotations
 
@@ -451,6 +456,94 @@ def validate_master_source(tex: str, keep: list[str] | None = None,
     return errs
 
 
+# Parts of facts.yaml whose URLs must all be links in the master (not `notes`: a true fact there
+# may not be on the resume).
+LINK_FACT_KEYS = ("profile", "education", "experience", "projects", "achievements", "coding_profiles", "links")
+URL_KEYS = {"url", "website", "linkedin", "github", "gitlab", "portfolio", "homepage", "blog", "demo", "repo"}
+GENERIC_ANCHORS = {"link", "links", "here", "url", "click", "click here", "this", "site", "web"}
+DOMAIN_RE = re.compile(r"^(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?:/\S*)?$", re.I)
+
+
+def norm_url(u: str) -> str:
+    """A URL without scheme, www., trailing slash or case, for comparing facts.yaml with a PDF."""
+    u = re.sub(r"^(?:https?://|mailto:)", "", str(u).strip(), flags=re.I)
+    return re.sub(r"^www\.", "", u, flags=re.I).rstrip("/").lower()
+
+
+def fact_urls(facts: dict) -> list[str]:
+    """Every URL in the candidate's facts: values of url-like keys (url, github, ..., anything with
+    "link" or "url" in its name, everything under coding_profiles) and any http(s):// in the text."""
+    found: list[str] = []
+
+    def walk(v, urlish: bool) -> None:
+        if isinstance(v, dict):
+            for k, x in v.items():
+                k = str(k).lower()
+                walk(x, urlish or k in URL_KEYS or "link" in k or "url" in k)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, urlish)
+        elif isinstance(v, str):
+            if urlish and DOMAIN_RE.match(v.strip()):
+                found.append(v.strip())
+            else:
+                found.extend(m.rstrip(".,;)") for m in re.findall(r"https?://\S+", v))
+
+    for key in LINK_FACT_KEYS:
+        walk(facts.get(key), key in ("coding_profiles", "links"))
+    out, seen = [], set()
+    for u in found:
+        if norm_url(u) not in seen:
+            seen.add(norm_url(u))
+            out.append(u)
+    return out
+
+
+def link_report(facts: dict, links: list[tuple[str, str, str]], tex: str) -> tuple[list[str], list[str], list[str]]:
+    """(errors, warnings, table) for the links of a built master.
+    ERROR: a facts.yaml URL that isn't a link in the PDF. WARN: a link whose every anchor is tiny or
+    generic ("link", "here"), and hidelinks (links drawn like plain text)."""
+    errors, warnings = [], []
+    anchors: dict[str, list[str]] = {}
+    for anchor, url, _ in links:
+        anchors.setdefault(norm_url(url), []).append(anchor)
+    for u in fact_urls(facts):
+        if norm_url(u) not in anchors:
+            errors.append(f"facts.yaml URL {u} is not a link in the PDF. Put it in \\href{{{u}}}{{...}} on visible text.")
+    for url, texts in anchors.items():
+        named = [t for t in texts if t]
+        if named and all(len(t) <= 4 or t.lower() in GENERIC_ANCHORS for t in named):
+            warnings.append(f"The link to {url} sits only on \"{named[0]}\", which is hard to see. Link a name "
+                            "(the project, company or profile) instead.")
+    try:
+        preamble = strip_comments(tex).split("\\begin{document}")[0]
+    except Exception:
+        preamble = ""
+    if "hidelinks" in preamble:
+        warnings.append("The preamble uses hidelinks, so links look like plain text. Use the template's colorlinks.")
+    table, seen = [], set()
+    for anchor, url, _ in links:
+        if (anchor, url) not in seen:
+            seen.add((anchor, url))
+            table.append(f'  "{anchor}" -> {url}' if anchor else f"  (no text found) -> {url}")
+    return errors, warnings, table
+
+
+def source_pages(facts: dict) -> int | None:
+    """Page count of facts.yaml `resume_source` (the resume init started from), if it is a readable PDF."""
+    src = facts.get("resume_source")
+    if not src:
+        return None
+    p = Path(str(src)).expanduser()
+    p = p if p.is_absolute() else paths.home() / p
+    if p.suffix.lower() != ".pdf" or not p.exists():
+        return None
+    try:
+        return pdf_pages(p)
+    except ResumeError:
+        return None
+
+
 def build_master(approved: bool = False) -> str:
     """Compile resume/master.draft.tex (or the master if there is no draft) for the user to review.
     The master may be longer than one page: it holds everything, and each tailored resume picks
@@ -470,9 +563,28 @@ def build_master(approved: bool = False) -> str:
     pdf = src.with_suffix(".pdf")
     pages = compile_pdf(src, pdf)
     out = [f"Built {pdf} ({pages} page{'s' if pages != 1 else ''}) from {src.name}. Not fact-checked (master mode)."]
-    if pages != 1:
-        out.append(f"The master is {pages} pages. That's fine: it keeps everything, and each tailored "
-                   "resume keeps every job but picks the most relevant bullets and projects to fit one page.")
+    n_src = source_pages(facts)
+    if n_src is not None and pages > n_src:
+        out.append(f"WARN  The master is {pages} pages but the source resume was {n_src}. The content is the same, "
+                   "so this is layout: tighten the preamble (margins, spacing, font size) before showing it to "
+                   "the user. Don't cut content.")
+    elif pages != 1:
+        known = f" (the source resume was {n_src})" if n_src is not None else ""
+        out.append(f"The master is {pages} pages{known}. A master may be longer than one page only because it holds "
+                   "more content than one page, not because of looser layout. Compare it with the user's "
+                   "original resume." + ("" if n_src is not None else
+                                         " Set resume_source in facts.yaml to that file so this is checked."))
+    try:
+        _, links = pdf_links(pdf)
+    except Exception as e:
+        raise ResumeError(f"can't read the links of {pdf.name}: {e}") from e
+    link_errors, link_warnings, table = link_report(facts, links, src.read_text(encoding="utf-8"))
+    out += [f"WARN  {w}" for w in link_warnings] + [f"ERROR {e}" for e in link_errors]
+    out += ["Links in the PDF (anchor -> URL). Check each one before showing the PDF:"] + (table or ["  (none)"])
+    if link_errors:
+        out.append("Fix the ERROR lines in the .tex and build again. "
+                   + ("Not saved as the master." if approved else "Don't show this draft to the user yet."))
+        return "\n".join(out)
     if not approved:
         if src == draft:
             out.append("Show this PDF to the user. Only after they approve it, call build_resume(master=true, "
@@ -525,29 +637,35 @@ def _pdf_link(a, chunks: list[tuple[float, float, str]]) -> list[tuple[str, str,
     return [(" ".join("".join(inside).split()), str(uri), ctx[:120])]
 
 
+def pdf_links(p: Path) -> tuple[list[str], list[tuple[str, str, str]]]:
+    """(each page's text, every web link as (anchor text, URL, its line)). Raises on an unreadable PDF."""
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(p))
+    pages_text, links = [], []
+    for page in reader.pages:
+        chunks: list[tuple[float, float, str]] = []
+
+        def visit(text, cm, tm, _font, _size, chunks=chunks):
+            if text.strip():
+                x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+                y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+                chunks.append((x, y, text))
+
+        pages_text.append(page.extract_text(visitor_text=visit) or "")
+        for annot in page.get("/Annots") or []:
+            try:  # one odd annotation must not lose every other link
+                links += _pdf_link(annot.get_object(), chunks)
+            except Exception:
+                continue
+    return pages_text, links
+
+
 def extract_pdf(p: Path) -> str:
     """The PDF's text plus every link with the text it sits on. Link targets are invisible in the
     rendered text (and to the Read tool), so this is the only place they show up."""
-    from pypdf import PdfReader
-
     try:
-        reader = PdfReader(str(p))
-        pages_text, links = [], []
-        for page in reader.pages:
-            chunks: list[tuple[float, float, str]] = []
-
-            def visit(text, cm, tm, _font, _size, chunks=chunks):
-                if text.strip():
-                    x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
-                    y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
-                    chunks.append((x, y, text))
-
-            pages_text.append(page.extract_text(visitor_text=visit) or "")
-            for annot in page.get("/Annots") or []:
-                try:  # one odd annotation must not lose every other link
-                    links += _pdf_link(annot.get_object(), chunks)
-                except Exception:
-                    continue
+        pages_text, links = pdf_links(p)
     except Exception as e:  # corrupt, encrypted or not really a PDF
         return (f"ERROR: can't read {p.name} as a PDF ({e}). Read it with the Read tool instead, and ask "
                 "the user for the URLs behind any link text.")
@@ -555,7 +673,7 @@ def extract_pdf(p: Path) -> str:
     if not text:
         return (f"{p.name} has no extractable text (probably a scanned image). Read it with the Read tool."
                 + "\n".join(_link_lines(links)))
-    out = [f"{p.name}: {len(reader.pages)} page(s). Also read the PDF with the Read tool to see the layout.", "",
+    out = [f"{p.name}: {len(pages_text)} page(s). Also read the PDF with the Read tool to see the layout.", "",
            text] + _link_lines(links)
     return "\n".join(out)
 

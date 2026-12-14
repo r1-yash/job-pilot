@@ -96,6 +96,7 @@ notes: []
 
 # ---------------------------------------------------------------- resume
 resume_tex: resume/master.tex        # the approved master; tailored copies are checked against it
+resume_source: null                  # the resume init started from; the master's page count is compared with it
 # The two lists below name \section titles of the master. EXPERIENCE also matches one WORK EXPERIENCE,
 # PROFESSIONAL EXPERIENCE, INTERNSHIPS, ...; EDUCATION also matches ACADEMICS, ... A name with no
 # matching section is an error: use the master's real titles, or [] if it has no such section.
