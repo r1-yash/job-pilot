@@ -101,10 +101,12 @@ def init_workspace() -> str:
 
 @tool
 def extract_resume_text(path: str) -> str:
-    """Return the text of the user's existing resume so it can be converted to the job-pilot template.
+    """Return the text of the user's existing resume, and every hyperlink in it, so it can be
+    converted to the job-pilot template.
 
-    Supports .docx (paragraphs, tables and links) and .tex/.txt/.md (returned as is).
-    For a .pdf, read the file directly with the Read tool instead; this tool says so.
+    Supports .pdf and .docx (text, plus each link paired with the text it sits on: link targets
+    such as a project's GitHub URL behind the word "link" are invisible otherwise) and
+    .tex/.txt/.md (returned as is). For a PDF, also look at it with the Read tool for the layout.
 
     Args:
         path: absolute path, ~/..., or a path relative to the data folder.
@@ -118,14 +120,15 @@ def extract_resume_text(path: str) -> str:
 @tool
 def build_resume(job_id: str | None = None, check_only: bool = False, master: bool = False,
                  approved: bool = False) -> str:
-    """Fact-check and compile a resume to a one-page PDF.
+    """Fact-check and compile a resume. A tailored resume must be exactly one page.
 
     Job mode (job_id given): checks jobs/<job_id>/resume.tex against the master resume and
     facts.yaml, then compiles it to jobs/<job_id>/<Name>_Resume.pdf. ERROR lines block the PDF:
-    fix the .tex, never the checker. WARN lines list new wording to review by hand.
+    fix the .tex, never the checker. WARN lines list new wording to review by hand. Over one page,
+    the build FAILS: no resume PDF is made, only a *_DRAFT_<n>pages.pdf; drop bullets or projects.
 
     Master mode (master=true, used only by init): compiles resume/master.draft.tex (or the master)
-    and requires exactly one page, with no fact-check. Pass approved=true ONLY after the user has
+    with no fact-check. The master may be longer than one page. Pass approved=true ONLY after the user has
     looked at the rendered PDF and approved it: the draft then becomes the master.
 
     Args:

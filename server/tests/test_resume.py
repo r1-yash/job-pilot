@@ -4,12 +4,15 @@ import os
 import re
 import shutil
 
+from pathlib import Path
+
 import pytest
 import yaml
 
 from job_pilot import paths, resume
 
 MASTER = (paths.TEMPLATES / "resume_template.tex").read_text()
+FIXTURES = Path(__file__).parent / "fixtures"
 # CI sets JOB_PILOT_REQUIRE_TECTONIC=1 so these tests fail there instead of being skipped.
 if os.environ.get("JOB_PILOT_REQUIRE_TECTONIC") and not shutil.which("tectonic"):
     raise RuntimeError("JOB_PILOT_REQUIRE_TECTONIC is set but tectonic is not on PATH")
@@ -153,6 +156,50 @@ def test_new_lowercase_wording_is_a_warning():
     assert r.warnings and "mirrors" in r.warnings[0]
 
 
+# ---------------------------------------------------------------- jobs stay, bullets and projects may go
+JOB_A = r"\entry{Software Engineering Intern}{Jun 2025 -- Aug 2025}{\href{https://example.com}{Example Corp}}{City, Country}"
+JOB_B = r"\entry{Data Intern}{Jan 2025 -- May 2025}{Sample Labs}{City, Country}"
+TWO_JOBS = MASTER.replace(r"\section{PROJECTS}", JOB_B + "\n\\begin{itemize}\n  \\item Cleaned survey data in SQL.\n"
+                          "\\end{itemize}\n\n\\section{PROJECTS}")
+
+
+def test_template_job_entry_is_found():
+    assert resume.entries(resume.section(MASTER, "EXPERIENCE")) == [
+        "Software Engineering Intern | Jun 2025 -- Aug 2025 | \\href{https://example.com}{Example Corp} | City, Country"]
+
+
+def test_dropping_a_job_is_an_error():
+    assert JOB_B in TWO_JOBS
+    r = resume.check(TWO_JOBS, TWO_JOBS.replace(JOB_B, ""))
+    assert any("EXPERIENCE entry" in e and "Data Intern" in e for e in r.errors)
+
+
+def test_changing_a_job_entry_is_an_error():
+    r = resume.check(TWO_JOBS, TWO_JOBS.replace("Data Intern", "Data Engineer"))
+    assert any("EXPERIENCE entry" in e for e in r.errors)
+
+
+def test_reordering_jobs_and_dropping_their_bullets_is_ok():
+    block_b = JOB_B + "\n\\begin{itemize}\n  \\item Cleaned survey data in SQL.\n\\end{itemize}\n"
+    t = TWO_JOBS.replace(block_b, "").replace(r"\section{EXPERIENCE}", "\\section{EXPERIENCE}\n" + JOB_B + "\n")
+    t = t.replace(EXP_B2, "")
+    r = resume.check(TWO_JOBS, t)
+    assert r.ok, r.errors
+
+
+def test_dropping_a_whole_project_is_ok():
+    start = MASTER.index(r"\projhead{Sample Project}")
+    end = MASTER.index(r"\end{itemize}", start) + len(r"\end{itemize}")
+    r = resume.check(MASTER, MASTER[:start] + MASTER[end:])
+    assert r.ok, r.errors
+
+
+def test_keep_entries_setting_from_facts():
+    facts = {"resume_keep_entries": []}
+    r = resume.check_against_master(TWO_JOBS, TWO_JOBS.replace(JOB_B, ""), facts)
+    assert not any("EXPERIENCE entry" in e for e in r.errors)
+
+
 # ---------------------------------------------------------------- build (needs tectonic)
 def write_facts(home, **kw):
     f = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
@@ -183,14 +230,16 @@ def test_build_master_requires_approval_then_saves(home):
 
 
 @needs_tectonic
-def test_build_master_rejects_two_pages(home):
+def test_build_master_accepts_a_longer_master(home):
     write_facts(home)
     (home / "resume").mkdir()
-    long = MASTER.replace(r"\end{document}", "\\newpage x\n\\end{document}")
+    long = MASTER.replace(r"\end{document}", "\\newpage\\mbox{}\n\\end{document}")
     (home / "resume" / resume.DRAFT_NAME).write_text(long)
-    out = resume.build_master(approved=True)
-    assert "2 pages" in out and "Not saved" in out
-    assert not (home / "resume" / "master.tex").exists()
+    out = resume.build_master()
+    assert "(2 pages)" in out and "That's fine" in out and "approve" in out
+    assert not (home / "resume" / "master.tex").exists()     # still needs the user's approval
+    assert "Saved as master" in resume.build_master(approved=True)
+    assert (home / "resume" / "master.tex").read_text() == long
 
 
 @needs_tectonic
@@ -258,7 +307,38 @@ def test_extract_docx(home):
     assert "## Experience" in out and "- Built a thing" in out and "Python | Go" in out
 
 
-def test_extract_pdf_points_to_read_tool(home):
+def test_extract_docx_pairs_links_with_their_text(home):
+    import docx
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    d = docx.Document()
+    para = d.add_paragraph("Sample Project | ")
+    rid = d.part.relate_to("https://github.com/your-handle/sample-project", RT.HYPERLINK, is_external=True)
+    h = OxmlElement("w:hyperlink")
+    h.set(qn("r:id"), rid)
+    run = OxmlElement("w:r")
+    t = OxmlElement("w:t")
+    t.text = "GitHub"
+    run.append(t)
+    h.append(run)
+    para._p.append(h)
+    p = home / "cv.docx"
+    d.save(p)
+    out = resume.extract_text(str(p))
+    assert '- "GitHub" -> https://github.com/your-handle/sample-project' in out
+    assert 'on the line: "Sample Project | GitHub"' in out
+
+
+def test_extract_pdf_pairs_hidden_links_with_their_text():
+    out = resume.extract_text(str(FIXTURES / "links.pdf"))
+    assert "Sample Project | link" in out and "Wrote a tool in Go." in out
+    assert '- "link" -> https://github.com/your-handle/sample-project' in out
+    assert 'on the line: "Sample Project | link"' in out
+
+
+def test_extract_unreadable_pdf_points_to_read_tool(home):
     (home / "cv.pdf").write_bytes(b"%PDF-1.4")
     assert "Read tool" in resume.extract_text(str(home / "cv.pdf"))
 

@@ -41,6 +41,7 @@ education:
 
 experience:
   - company: Example Corp
+    url: null                        # the company's link, if your resume has one
     title: Software Engineering Intern
     location: City, Country
     start: 2025-06
@@ -53,7 +54,7 @@ total_experience_months: 3
 
 projects:
   - name: Sample Project
-    url: null
+    url: null                        # e.g. the GitHub repo or live demo your resume links to
     tagline: One-line description
     stack: [Python]
     bullets:
@@ -96,6 +97,7 @@ notes: []
 # ---------------------------------------------------------------- resume
 resume_tex: resume/master.tex        # the approved master; tailored copies are checked against it
 resume_protected_sections: [EDUCATION]   # \section names that must stay identical when tailoring
+resume_keep_entries: [EXPERIENCE]        # sections whose every \entry (job) stays; only bullets are dropped
 
 # ---------------------------------------------------------------- applying
 # Keep auto_submit false until YOU decide to turn it on. job-pilot never changes it.

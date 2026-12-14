@@ -1,14 +1,18 @@
-% job-pilot resume template: clean, one page, ATS-friendly (single column, real text, no images).
+% job-pilot resume template: clean, ATS-friendly (single column, real text, no images).
 %
 % /job-pilot:job-search init converts your existing resume into this layout. You approve the
 % rendered PDF once, and it becomes your master (resume/master.tex in your data folder).
-% Tailored resumes are copies of the master that only reorder, drop or lightly reword;
+% The master holds everything and may run longer than one page. Tailored resumes are copies of
+% the master that only reorder, drop or lightly reword, and must be exactly one page;
 % the fact-checker compares every tailored copy against the master and facts.yaml.
 %
 % Conventions the fact-checker relies on (keep them):
 %   * Everything before the first \section is the HEADER (name, contacts). Never changed when tailoring.
 %   * \section{EDUCATION} is protected (identical in every tailored copy). Others may be reordered.
 %   * Every bullet is an \item inside itemize. Tailoring may drop bullets, never add them.
+%   * Jobs use \entry{Role}{Dates}{Organization}{Location}. Every \entry in EXPERIENCE stays in
+%     every tailored copy, unchanged; only its bullets may be dropped. Whole projects may be dropped.
+%   * Link the organization's name if the resume does: \entry{..}{..}{\href{URL}{Example Corp}}{..}.
 %   * Project titles use \projhead{Name}{URL or empty}{one-line tagline}.
 %   * Keep URLs in \href{...}{...}.
 % Compile with: tectonic master.tex   (XeTeX: Unicode text, so ATS parsers can extract it)
@@ -55,7 +59,7 @@
 GPA: 3.7/4.0
 
 \section{EXPERIENCE}
-\entry{Software Engineering Intern}{Jun 2025 -- Aug 2025}{Example Corp}{City, Country}
+\entry{Software Engineering Intern}{Jun 2025 -- Aug 2025}{\href{https://example.com}{Example Corp}}{City, Country}
 \begin{itemize}
   \item Built a REST API in Python and FastAPI that serves 12 internal dashboards.
   \item Cut the nightly data job from 40 minutes to 9 minutes by batching database writes.

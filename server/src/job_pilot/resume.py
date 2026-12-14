@@ -6,6 +6,8 @@ A tailored .tex may only REORDER, DROP and lightly REWORD what is already in the
 ERRORS (block the PDF):
   - header (everything before the first \\section) differs from the master
   - a protected section (facts.yaml `resume_protected_sections`, default [EDUCATION]) differs
+  - an \\entry (job) of a keep-all section (facts.yaml `resume_keep_entries`, default [EXPERIENCE])
+    is missing or changed: jobs stay, only their bullets may be dropped
   - more \\item bullets than the master
   - a number not present in the master or facts.yaml
   - a number moved into a bullet whose closest master bullet doesn't contain it
@@ -113,6 +115,37 @@ def header(tex: str) -> str:
     return re.sub(r"\s+", " ", strip_comments(body(tex).split("\\section", 1)[0])).strip()
 
 
+def macro_args(tex: str, name: str, nargs: int) -> list[list[str]]:
+    """Arguments of every \\name{..}{..} call, with nested braces handled."""
+    out = []
+    for m in re.finditer(rf"\\{name}(?![A-Za-z])", tex):
+        i, args = m.end(), []
+        while len(args) < nargs:
+            while i < len(tex) and tex[i].isspace():
+                i += 1
+            if i >= len(tex) or tex[i] != "{":
+                break
+            depth, j = 0, i
+            while j < len(tex):
+                if tex[j] == "{" and tex[j - 1] != "\\":
+                    depth += 1
+                elif tex[j] == "}" and tex[j - 1] != "\\":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            args.append(tex[i + 1:j].strip())
+            i = j + 1
+        if len(args) == nargs:
+            out.append(args)
+    return out
+
+
+def entries(section_text: str | None) -> list[str]:
+    """Each \\entry{role}{dates}{org}{location} of a section, as one normalized string."""
+    return [" | ".join(a) for a in macro_args(section_text or "", "entry", 4)]
+
+
 def numbers(text: str) -> set[str]:
     return set(NUM_RE.findall(text))
 
@@ -157,11 +190,14 @@ class CheckResult:
 
 
 def check(master: str, tailored: str, facts_text: str = "",
-          protected: list[str] | None = None, forbidden: list[str] | None = None) -> CheckResult:
+          protected: list[str] | None = None, forbidden: list[str] | None = None,
+          keep_entries: list[str] | None = None) -> CheckResult:
     """Compare a tailored resume's LaTeX source with the master's.
-    `forbidden` = facts.yaml not_skills: an error if one appears and isn't already in the master."""
+    `forbidden` = facts.yaml not_skills: an error if one appears and isn't already in the master.
+    `keep_entries` = sections whose every \\entry must stay, unchanged (default EXPERIENCE)."""
     res = CheckResult()
     protected = protected if protected is not None else ["EDUCATION"]
+    keep_entries = keep_entries if keep_entries is not None else ["EXPERIENCE"]
     mb, tb = body(master), body(tailored)
 
     if header(tailored) != header(master):
@@ -170,6 +206,13 @@ def check(master: str, tailored: str, facts_text: str = "",
         ms, ts = section(master, name), section(tailored, name)
         if ms is not None and ts != ms:
             res.errors.append(f"{name} section differs from the master (or is missing). It must be identical.")
+
+    for name in keep_entries:
+        kept = entries(section(tailored, name))
+        for e in entries(section(master, name)):
+            if e not in kept:
+                res.errors.append(f"{name} entry \"{plain(e).strip()[:80]}\" is missing or changed. Every "
+                                  "entry of this section stays as it is in the master; drop bullets instead.")
 
     n_orig, n_new = len(items(mb)), len(items(tb))
     if n_new > n_orig:
@@ -229,7 +272,8 @@ def check(master: str, tailored: str, facts_text: str = "",
 
 def check_against_master(master_text: str, tailored_text: str, facts: dict) -> CheckResult:
     """The check every tailored resume goes through, with the user's settings from facts.yaml."""
-    return check(master_text, tailored_text, facts_dump(facts), protected_sections(facts), not_skills(facts))
+    return check(master_text, tailored_text, facts_dump(facts), protected_sections(facts), not_skills(facts),
+                 keep_entry_sections(facts))
 
 
 # ---------------------------------------------------------------- build
@@ -285,9 +329,9 @@ def protected_sections(facts: dict) -> list[str]:
     return [str(x) for x in v] if isinstance(v, list) else ["EDUCATION"]
 
 
-def _one_page_msg(pages: int) -> str:
-    return (f"ERROR Resume is {pages} pages. It must be exactly 1 page: tighten spacing or drop the "
-            "least relevant bullet.")
+def keep_entry_sections(facts: dict) -> list[str]:
+    v = facts.get("resume_keep_entries")
+    return [str(x) for x in v] if isinstance(v, list) else ["EXPERIENCE"]
 
 
 def build_job(job_id: str, check_only: bool = False) -> str:
@@ -346,8 +390,9 @@ def validate_master_source(tex: str) -> list[str]:
 
 
 def build_master(approved: bool = False) -> str:
-    """Compile resume/master.draft.tex (or the master if there is no draft) and require one page.
-    No fact-check: the master is the source of truth. With approved=True (only after the user has
+    """Compile resume/master.draft.tex (or the master if there is no draft) for the user to review.
+    The master may be longer than one page: it holds everything, and each tailored resume picks
+    what fits on one page for its job. No fact-check: the master is the source of truth. With approved=True (only after the user has
     seen the PDF and said yes), the draft becomes the master; an older master is kept as a backup."""
     facts = config.facts(required=False)
     master = master_path(facts)
@@ -363,10 +408,8 @@ def build_master(approved: bool = False) -> str:
     pages = compile_pdf(src, pdf)
     out = [f"Built {pdf} ({pages} page{'s' if pages != 1 else ''}) from {src.name}. Not fact-checked (master mode)."]
     if pages != 1:
-        out.append(_one_page_msg(pages))
-        if approved:
-            out.append("Not saved as master: it must be one page first.")
-        return "\n".join(out)
+        out.append(f"The master is {pages} pages. That's fine: it keeps everything, and each tailored "
+                   "resume keeps every job but picks the most relevant bullets and projects to fit one page.")
     if not approved:
         if src == draft:
             out.append("Show this PDF to the user. Only after they approve it, call build_resume(master=true, "
@@ -386,6 +429,84 @@ def build_master(approved: bool = False) -> str:
 
 
 # ---------------------------------------------------------------- extraction
+LINKS_NOTE = ("Each link: the text it sits on -> its URL. Link text such as \"link\" or \"GitHub\" hides "
+              "the URL, so record every URL here in facts.yaml and the master resume.")
+
+
+def _link_lines(links: list[tuple[str, str, str]]) -> list[str]:
+    """(anchor, url, context) -> report lines, one link per line, duplicates dropped."""
+    out, seen = [], set()
+    for anchor, url, ctx in links:
+        if (anchor, url) in seen:
+            continue
+        seen.add((anchor, url))
+        line = f'- "{anchor}" -> {url}' if anchor else f"- {url}"
+        if ctx and ctx != anchor:
+            line += f'   (on the line: "{ctx}")'
+        out.append(line)
+    return (["", "[links]", LINKS_NOTE] + out) if out else []
+
+
+def extract_pdf(p: Path) -> str:
+    """The PDF's text plus every link with the text it sits on. Link targets are invisible in the
+    rendered text (and to the Read tool), so this is the only place they show up."""
+    from pypdf import PdfReader
+
+    try:
+        reader = PdfReader(str(p))
+        pages_text, links = [], []
+        for page in reader.pages:
+            chunks: list[tuple[float, float, str]] = []
+
+            def visit(text, cm, tm, _font, _size, chunks=chunks):
+                if text.strip():
+                    x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+                    y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+                    chunks.append((x, y, text))
+
+            pages_text.append(page.extract_text(visitor_text=visit) or "")
+            for annot in page.get("/Annots") or []:
+                a = annot.get_object()
+                uri = (a.get("/A") or {}).get("/URI") if a.get("/Subtype") == "/Link" else None
+                if not uri:
+                    continue
+                r = [float(v) for v in a["/Rect"]]
+                x1, x2 = sorted((r[0], r[2]))
+                y1, y2 = sorted((r[1], r[3]))
+                tol = 3
+                inside = [t for x, y, t in chunks if x1 - tol <= x <= x2 + tol and y1 - tol <= y <= y2 + tol]
+                line = [(x, t) for x, y, t in chunks if y1 - tol <= y <= y2 + tol]
+                ctx = " ".join("".join(t for _, t in sorted(line)).split())
+                anchor = " ".join("".join(inside).split())
+                links.append((anchor, str(uri), ctx[:120]))
+    except Exception as e:  # corrupt, encrypted or not really a PDF
+        return (f"ERROR: can't read {p.name} as a PDF ({e}). Read it with the Read tool instead, and ask "
+                "the user for the URLs behind any link text.")
+    text = "\n".join(pages_text).strip()
+    if not text:
+        return (f"{p.name} has no extractable text (probably a scanned image). Read it with the Read tool."
+                + "\n".join(_link_lines(links)))
+    out = [f"{p.name}: {len(reader.pages)} page(s). Also read the PDF with the Read tool to see the layout.", "",
+           text] + _link_lines(links)
+    return "\n".join(out)
+
+
+def _docx_links(d) -> list[str]:
+    """Every hyperlink in a DOCX with the text it sits on, plus any link the paragraphs don't show."""
+    paras = list(d.paragraphs) + [p for t in d.tables for row in t.rows for c in row.cells for p in c.paragraphs]
+    links, seen_urls = [], set()
+    for para in paras:
+        for h in getattr(para, "hyperlinks", []):
+            url = h.url
+            if url:
+                links.append((" ".join(h.text.split()), url, " ".join(para.text.split())[:120]))
+                seen_urls.add(url)
+    for r in d.part.rels.values():  # e.g. links in headers or text boxes
+        if "hyperlink" in r.reltype and r.is_external and r.target_ref not in seen_urls:
+            links.append(("", r.target_ref, ""))
+    return _link_lines(links)
+
+
 def extract_text(path: str) -> str:
     p = Path(path).expanduser()
     if not p.is_absolute():
@@ -394,8 +515,7 @@ def extract_text(path: str) -> str:
         return f"ERROR: {p} not found."
     suffix = p.suffix.lower()
     if suffix == ".pdf":
-        return (f"{p} is a PDF. This tool doesn't parse PDFs: read it directly with the Read tool, "
-                "which shows both the text and the layout.")
+        return extract_pdf(p)
     if suffix in {".tex", ".txt", ".md"}:
         return p.read_text(encoding="utf-8", errors="replace")
     if suffix == ".docx":
@@ -418,10 +538,7 @@ def extract_text(path: str) -> str:
             for row in table.rows:
                 cells = [c.text.strip() for c in row.cells]
                 lines.append(" | ".join(c for c in cells if c))
-        links = sorted({r.target_ref for r in d.part.rels.values() if "hyperlink" in r.reltype})
-        if links:
-            lines.append("\n[links]")
-            lines += links
+        lines += _docx_links(d)
         return "\n".join(lines) or "(no text found in the document)"
     if suffix == ".doc":
         return "ERROR: old .doc files aren't supported. Save it as .docx or PDF and try again."
