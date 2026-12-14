@@ -13,6 +13,7 @@ def test_init_creates_layout_and_never_overwrites(home):
     facts = yaml.safe_load((home / "facts.yaml").read_text())
     assert facts["apply_policy"]["auto_submit"] is False
     assert facts["apply_policy"]["auto_consent"] is False
+    assert facts["apply_policy"]["auto_verify_code"] is False
     assert (home / "tracker.csv").read_text().startswith("job_id,")
 
     (home / "facts.yaml").write_text("profile: {name: Someone Else}\n")

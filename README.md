@@ -122,6 +122,7 @@ apply_policy:
   daily_submit_cap: 5        # most submissions per day (null = no limit)
   only_verdict: apply        # only jobs rated "apply" are auto-submitted
   auto_consent: false        # true = tick consent checkboxes (privacy, terms, recording) for you
+  auto_verify_code: false    # true = read a code emailed after submit from your email
   hold:                      # never auto-submitted
     companies: []
     job_ids: []
@@ -138,13 +139,15 @@ Even with it on, a job is submitted only if **all** of these hold:
 | Every required field was answered from your profile, with nothing guessed | the skill |
 | No CAPTCHA, login or account creation appeared | the skill |
 | No consent or attestation checkbox was left for you (see below) | the skill |
-| A confirmation page appears after submit (otherwise it stops and tells you). If the form emails you a verification code first, Claude waits for you to enter it | the skill |
+| A confirmation page appears after submit (otherwise it stops and tells you). If the form emails a verification code first, Claude reads it from your email (with `auto_verify_code: true`) or waits for you to enter it | the skill |
 
 Every submission is written to `submissions.log` exactly once.
 
 **Consent checkboxes.** Many forms ask you to acknowledge a privacy notice, accept terms, or consent to interview recording or AI note-taking. With `auto_consent: false` (the default), Claude leaves all of these for you, so those forms wait for you. With `auto_consent: true`, Claude ticks them for you and lists each one in that job's `answers.md`. Claude asks before changing it, the same as `auto_submit`.
 
-One kind is never ticked for you: a statement that the answers are your own work, or that no AI was used, when Claude wrote any answer on that form. That would be a false statement in your name. Read the answers, then tick it yourself.
+**Verification codes.** Some Greenhouse forms email a code after you click submit. With `auto_verify_code: false` (the default), Claude asks you to enter it. With `true`, and an email connector such as Gmail connected to Claude, Claude finds the newest message from the job board, reads only that one, and types the code. If no message arrives within about 2 minutes or the code is rejected, Claude hands the step back to you. Codes sent by text message are always left for you.
+
+One kind of checkbox is never ticked for you: a statement that the answers are your own work, or that no AI was used, when Claude wrote any answer on that form. That would be a false statement in your name. Read the answers, then tick it yourself.
 
 ## Why pilotfish for the browser
 
@@ -170,7 +173,7 @@ Two days of running the full pipeline:
 - **Links in your resume:** read from PDF and Word files, but so far tested mostly on LaTeX-made PDFs. Check the links `init` shows you.
 - **Master resume checks:** in code, `build_resume` refuses a master that lacks a link from `facts.yaml` or a section the fact-checker relies on, and warns when the master has more pages than your original. Comparing how the two look is left to Claude (the skill), so look at the draft before you approve it.
 - **Checkboxes that speak for you:** consents and acknowledgements are ticked only with `auto_consent: true`. A statement that the answers are your own work is never ticked if Claude wrote any of them, so that form waits for you. See [Auto-submit](#auto-submit).
-- **Email verification codes:** some Greenhouse forms send a code to your email after submit. Claude asks you to enter it in the open tab and never reads your inbox. The application goes through once you do.
+- **Email verification codes:** some Greenhouse forms send a code to your email after submit. Claude asks you to enter it, or reads it from your email if you turned on `auto_verify_code`.
 - **One application per company:** some companies accept only one application per program (e.g. one new-grad role across all locations). job-pilot doesn't detect this yet, so pick the location you want before it applies.
 - **Filters are AND, not OR:** a job must pass both the title filter and the location filter. You can't yet say "entry-level roles anywhere, plus any role near me"; run `find` twice with different `targets.yaml` settings instead.
 - **Mid-level roles without "senior" in the title:** many large boards don't put seniority in their titles, so `find` can return hundreds of jobs that triage then skips for years of experience. Narrow `title_include` or the companies if triage takes too long.
