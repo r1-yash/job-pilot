@@ -4,8 +4,8 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.1.0. The version in `plugin.json` and `pyproject.toml` is 0.1.0. There is no git tag or GitHub release yet.
-- 121 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
+- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.1.1. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.1.1. v0.1.0 was never tagged. There is no git tag or GitHub release yet.
+- 132 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
 - Workflow: commit on `main` by topic, run the tests and the scan, push directly. No pull requests.
@@ -81,11 +81,11 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 - **Claude in Chrome as the browser.** It can upload any readable file, so the guarantee that only this job's PDF can be uploaded would become a rule in the skill instead of a limit in code. We keep pilotfish. A draft plan exists if this is revisited: make it an opt-in `apply_policy.browser` setting.
 
-## Next steps to v0.1.0, in order
+## Next steps to v0.1.1, in order
 
 1. **Fresh-install run-through** on a clean machine or user account: install from GitHub, then `init` with real resumes (PDF from Word or Google Docs, and DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply` with auto-submit off. Fix what breaks.
 2. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
 3. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-4. **Tag `v0.1.0`** and publish a GitHub release with short notes.
+4. **Tag `v0.1.1`** and publish a GitHub release with short notes.
 
 Later: more ATS boards (iCIMS, Recruitee), the CI cache fix, native Windows.
