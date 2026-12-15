@@ -28,16 +28,18 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 **Resume** (`resume.py`)
 - `extract_resume_text` reads PDF, DOCX and `.tex`. For PDF and DOCX it lists every hyperlink with the text it sits on (pypdf link annotations; python-docx hyperlinks). The Read tool doesn't show PDF link targets, so `init` takes URLs from this tool. One unreadable link is skipped without losing the rest.
 - `facts.yaml` holds links in `profile`, `experience[].url` and `projects[].url`.
-- The master resume may be longer than one page, for more content only. It holds everything. `build_resume(master=True)` drafts it; it is saved as `resume/master.tex` only after the user approves. A master whose EXPERIENCE jobs aren't written as `\entry` is refused, and so is one that lacks a section named in `resume_keep_entries` or `resume_protected_sections` (an exact title, or exactly one alias such as WORK EXPERIENCE). The fact-checker reports the same as an error instead of skipping the check.
+- The master resume may be longer than a tailored one, for more content only. It holds everything. `build_resume(master=True)` drafts it; it is saved as `resume/master.tex` only after the user approves. A master whose EXPERIENCE jobs aren't written as `\entry` is refused, and so is one that lacks a section named in `resume_keep_entries` or `resume_protected_sections` (an exact title, or exactly one alias such as WORK EXPERIENCE). The fact-checker reports the same as an error instead of skipping the check.
 - `build_resume(master=True)` also checks the PDF: every `facts.yaml` URL must be a link in it (an ERROR refuses approval), and it warns on a link only on a tiny or generic word, on `hidelinks`, and on more pages than `resume_source` (the resume `init` started from). The template uses blue `colorlinks` and links each project's name.
 - Fact-checker (`check_against_master`): a tailored resume may reorder, drop and lightly reword. It may not add numbers, skills, links, bullets or claim words, change the header or EDUCATION, or drop or change a job's `\entry` (`resume_keep_entries`, default EXPERIENCE). Whole projects may be dropped.
-- One page is enforced in code three times. Page counts are read from the PDF itself with pypdf.
-  - `build_resume` writes `<Name>_Resume.pdf` only for a one-page build. Otherwise it reports the build failed and leaves `<Name>_Resume_DRAFT_<n>pages.pdf`.
-  - `stage_upload` counts the pages again and refuses anything but one page.
-  - `submit_check` counts the pages of the file in `upload/` and blocks anything but one page.
+- Experience level: `targets.yaml` `profile` holds `years_experience` and `level` (fresher under 2 years, mid under 6, senior; the user may override). It lives there rather than in `facts.yaml` `profile`, because that is fact-checker vocabulary and "senior" is a claim word. `config.experience_profile` and `config.target_pages` read it.
+- Resume length: `facts.yaml` `resume.pages` (1-3), else the level default (1, 1, 2), else 1. Enforced in code three times, with page counts and last-page fill read from the PDF itself with pypdf (`resume.last_page_fill`: lowest text line within a text area from the top margin to a bottom margin of the same size).
+  - `build_resume` writes `<Name>_Resume.pdf` only for exactly N pages with a last page at least 50% full (when N ≥ 2). `fallback=true` accepts N-1 instead, and prints `FALLBACK` so the skill tells the user. Otherwise it reports the build failed and leaves `<Name>_Resume_DRAFT_<n>pages.pdf`. The rules are the pure function `resume.page_fit`.
+  - `stage_upload` counts the pages and fill again and accepts N or N-1 (`resume.allowed_pages`).
+  - `submit_check` does the same for the file in `upload/`.
+- Builds warn (don't block) when the section order doesn't match the level: EDUCATION first for a fresher, EXPERIENCE first otherwise.
 
 **Apply** (`gate.py` + skill)
-- `stage_upload` empties `upload/` and copies in just this job's re-checked, one-page PDF. pilotfish can upload only from that folder.
+- `stage_upload` empties `upload/` and copies in just this job's re-checked PDF of the right length. pilotfish can upload only from that folder.
 - `submit_check` enforces `apply_policy` (auto_submit, verdict, status, daily cap, hold list, not already submitted) and the upload folder.
 - `submit_next` picks the next eligible job; `submit_log` writes each submission once.
 
@@ -102,7 +104,7 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
   3. No consent or attestation item was left for the user (`auto_consent`, hard rule 6).
   4. A confirmation page appeared after submit.
 - **Skill-only master check:** comparing the master's look with the user's original (layout, link styling, entry order). The code checks only page count, links and section titles.
-- **Skill-only resume rules:** setting a job to `prepared` only after a one-page build (the stage and submit checks back this up), and keeping at least one bullet per job.
+- **Skill-only resume rules:** setting a job to `prepared` only after a successful build, filling pages with master content rather than spacing, (the stage and submit checks back this up), and keeping at least one bullet per job.
 - **Native Windows is untested** (npx and pilotfish). The README recommends WSL.
 - **pilotfish needs a restart after `init`.** It refuses to start until `upload/` exists, so after `init` the user must reconnect it in `/mcp` or restart Claude Code.
 - **Workday** fetching depends on each tenant's search endpoint and facets. Some tenants may need their own search terms. Workday applications usually need an account, so `apply` stops there.

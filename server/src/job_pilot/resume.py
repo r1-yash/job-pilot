@@ -668,8 +668,8 @@ def source_pages(facts: dict) -> int | None:
 
 def build_master(approved: bool = False) -> str:
     """Compile resume/master.draft.tex (or the master if there is no draft) for the user to review.
-    The master may be longer than one page: it holds everything, and each tailored resume picks
-    what fits on one page for its job. No fact-check: the master is the source of truth. With approved=True (only after the user has
+    The master may be longer than a tailored resume: it holds everything, and each tailored resume
+    picks what fills its target page count for its job. No fact-check: the master is the source of truth. With approved=True (only after the user has
     seen the PDF and said yes), the draft becomes the master; an older master is kept as a backup."""
     facts = config.facts(required=False)
     master = master_path(facts)
@@ -695,8 +695,8 @@ def build_master(approved: bool = False) -> str:
                    "the user. Don't cut content.")
     elif pages != 1:
         known = f" (the source resume was {n_src})" if n_src is not None else ""
-        out.append(f"The master is {pages} pages{known}. A master may be longer than one page only because it holds "
-                   "more content than one page, not because of looser layout. Compare it with the user's "
+        out.append(f"The master is {pages} pages{known}. A master may be longer than the source resume only "
+                   "because it holds more content, not because of looser layout. Compare it with the user's "
                    "original resume." + ("" if n_src is not None else
                                          " Set resume_source in facts.yaml to that file so this is checked."))
     try:

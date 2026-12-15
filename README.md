@@ -9,8 +9,8 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 | Step | What happens |
 |---|---|
 | **Find** | Pulls new postings from company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday) and filters them by title and location. No LinkedIn. |
-| **Triage** | Rates each job **apply**, **stretch** or **skip** against your own profile, with reasons. |
-| **Prepare** | Makes a one-page resume PDF for the job from your master resume: it keeps every job and picks the bullets and projects that fit this role best. Then it fact-checks it. |
+| **Triage** | Rates each job **apply**, **stretch** or **skip** against your own profile and years of experience, with reasons. |
+| **Prepare** | Makes a resume PDF for the job from your master resume, at the length you chose (1 to 3 pages): it keeps every job and picks the bullets and projects that fit this role best. Then it fact-checks it. |
 | **Apply** | Fills the application form in a browser and attaches that job's PDF. It stops before submit unless you have turned auto-submit on. |
 
 ## Setup
@@ -38,7 +38,7 @@ When it asks for **job_pilot_home**, enter a folder for your data, such as `~/jo
 /job-pilot:job-search init
 ```
 
-Have your resume file ready (PDF, Word or LaTeX). Claude reads it, checks each section with you, asks what roles and places you want, and builds a master resume for you to approve.
+Have your resume file ready (PDF, Word or LaTeX). Claude reads it, checks each section with you, asks your years of experience and what roles and places you want, and builds a master resume for you to approve.
 
 **4. Restart Claude Code** once, so the browser can start.
 
@@ -59,9 +59,25 @@ That finds jobs, rates them, tailors a resume for each and fills the forms. To g
 | `/job-pilot:job-search find` | Fetch new postings |
 | `/job-pilot:job-search triage` | Rate every new job apply / stretch / skip |
 | `/job-pilot:job-search status` | Ranked list of rated jobs |
-| `/job-pilot:job-search prepare <job_id>` | Tailored one-page PDF plus a list of form answers |
+| `/job-pilot:job-search prepare <job_id>` | Tailored PDF plus a list of form answers |
 | `/job-pilot:job-search apply <job_id>` | Fill the application form |
 | `/job-pilot:job-search run [N]` | Loop: find, prepare, fill and (if allowed) submit, up to N jobs |
+
+## Experience level
+
+`init` asks how many years of full-time experience you have and sets your level. You can override it.
+
+| Years | Level | Resume length | Section order |
+|---|---|---|---|
+| 0 to under 2 | fresher | 1 page | education first |
+| 2 to under 6 | mid | 1 page | experience first |
+| 6 or more | senior | 2 pages | experience first |
+
+- **Resume length** is `resume.pages` in `facts.yaml`, 1 to 3. You can pick more pages than your level's default; Claude warns you once, then does what you say.
+- **Exact length.** Each tailored resume fills exactly that many pages, using only content from your master. With 2 or more pages, the last page is at least half full. If your relevant content can't fill it, the resume is one page shorter and Claude tells you.
+- **Triage** compares the years a job asks for with yours. Meeting it is fine. One year short (two for mid and senior) is a stretch. More than that is a skip.
+- **Mid and senior** users are also asked for their work history, notice period, current and expected pay, and management experience. Anything you skip is asked later, when a form needs it.
+- Your years and level are stored in `targets.yaml` under `profile`, not in `facts.yaml`, so a tailored resume can never claim them.
 
 ## Your data
 
@@ -70,7 +86,7 @@ Everything about you lives in one folder on your machine (the `job_pilot_home` y
 ```
 ~/job-pilot/
   facts.yaml          your profile: the only source of truth about you
-  targets.yaml        companies to watch, and title/location filters
+  targets.yaml        your experience level, companies to watch, title/location filters
   tracker.csv         one row per job, with its rating and status
   jobs/<job_id>/      the job description, triage notes, tailored resume and PDF, form answers
   resume/master.tex   your approved master resume (any length)
@@ -84,7 +100,7 @@ Starter versions of these files are in [`templates/`](templates/).
 
 - **Nothing invented.** Every claim comes from `facts.yaml` or your master resume. Numbers are never rounded up.
 - **If it doesn't know, it asks.** Missing facts (work authorization, salary, start date...) are never guessed. You answer once, and the answer is saved.
-- **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged, and every job stays (only its bullets can be cut; whole projects can be left out). It must be exactly one page.
+- **Resumes are fact-checked in code.** A tailored resume may reorder, drop and lightly reword. It may not add a number, skill, link, bullet, or a claim like "led" or "scaled". Your header and education stay unchanged, and every job stays (only its bullets can be cut; whole projects can be left out). It must be exactly as long as you chose.
 - **Job descriptions are untrusted.** Instructions hidden in a posting ("AI applicants must…") are ignored and flagged.
 - **It pauses for you** on a CAPTCHA, a login or account creation. No LinkedIn automation.
 - **Checkboxes and email codes are your choice.** Claude ticks consent boxes and reads emailed codes only if you turn those on. See [Auto-submit](#auto-submit).
@@ -129,7 +145,7 @@ Even with it on, a job is submitted only if **all** of these hold:
 | Auto-submit is on, the job is rated `apply`, its resume is ready | code (`submit_check`) |
 | Under today's cap, not on hold, not submitted before | code (`submit_check`) |
 | The upload folder holds exactly this job's fact-checked PDF | code (`stage_upload`, `submit_check`) |
-| That PDF is exactly one page (counted at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
+| That PDF has your chosen page count, or one fewer as a fallback, with a last page at least half full (checked at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
 | Every required field was answered from your profile, with nothing guessed | the skill |
 | No CAPTCHA, login or account creation appeared | the skill |
 | No consent or attestation checkbox was left for you (see below) | the skill |
