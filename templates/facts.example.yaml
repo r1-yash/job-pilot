@@ -28,7 +28,8 @@ target_levels:                       # any of: intern, new-grad, junior, mid, se
 not_roles:                           # roles to skip even if the title passes the filters
   - sales
   - frontend-only
-max_years_required: 2                # skip jobs that require more years than this (null = no limit)
+max_years_required: 2                # optional cap: skip jobs that require more years than this (null = no cap)
+                                     # (your own years and level are in targets.yaml profile)
 
 # ---------------------------------------------------------------- background
 education:
@@ -78,12 +79,20 @@ answers:
   willing_to_relocate: null
   open_to: null                      # e.g. [remote, hybrid, onsite]
   available_from: null               # e.g. "2026-06-01"
-  notice_period: null
+  notice_period: null                # e.g. "30 days", or "none" if you can start now
   internship_duration_months: null
   expected_compensation:             # currency-neutral; leave null to be asked per job
     amount: null                     # e.g. 85000, or a range "80000-95000"
     currency: null                   # ISO 4217, e.g. USD, EUR, INR
     period: null                     # year | month | hour
+  current_compensation:              # asked in init for mid and senior; same shape as above
+    amount: null
+    currency: null
+    period: null
+  management_experience:             # asked in init for mid and senior. Kept here, not on your resume:
+    has_managed: null                #   true/false: have you managed people?
+    team_size: null                  #   largest number of direct reports
+    details: null                    #   one line, in your words
   pronouns: null
   gender: null
   eeo_decline: null                  # true = choose "decline to answer" on voluntary EEO questions
@@ -95,6 +104,9 @@ notes: []
 #  - "Comfortable presenting to non-technical stakeholders (confirmed 2026-01-15)"
 
 # ---------------------------------------------------------------- resume
+resume:
+  pages: null                        # pages per tailored resume, 1-3. null = default for your level:
+                                     # fresher 1, mid 1, senior 2. More than that: init asks you to confirm.
 resume_tex: resume/master.tex        # the approved master; tailored copies are checked against it
 resume_source: null                  # the resume init started from; the master's page count is compared with it
 # The two lists below name \section titles of the master. EXPERIENCE also matches one WORK EXPERIENCE,

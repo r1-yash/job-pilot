@@ -2,9 +2,13 @@
 %
 % /job-pilot:job-search init converts your existing resume into this layout. You approve the
 % rendered PDF once, and it becomes your master (resume/master.tex in your data folder).
-% The master holds everything and may run longer than one page. Tailored resumes are copies of
-% the master that only reorder, drop or lightly reword, and must be exactly one page;
+% The master holds everything and may run longer. Tailored resumes are copies of the master that
+% only reorder, drop or lightly reword, and must be exactly facts.yaml resume.pages long (default
+% by level: fresher 1, mid 1, senior 2), with a last page at least half full;
 % the fact-checker compares every tailored copy against the master and facts.yaml.
+%
+% Section order depends on the level (targets.yaml profile.level): EDUCATION first for a fresher,
+% as below; EXPERIENCE first for mid and senior. Move the whole EXPERIENCE section above EDUCATION.
 %
 % Conventions the fact-checker relies on (keep them):
 %   * Everything before the first \section is the HEADER (name, contacts). Never changed when tailoring.
@@ -19,7 +23,7 @@
 %   * Project titles use \projhead{Name}{URL or empty}{one-line tagline}.
 %   * Keep URLs in \href{...}{...}, on text a reader can see is a link (colored, a name or the URL
 %     itself), never on a tiny word like "link".
-% Layout: keep a 1-page source resume on 1 page. Tighten margins, spacing or font size; don't cut content.
+% Layout: keep the source resume's page count (a 1-page source stays 1 page). Tighten margins, spacing or font size; don't cut content.
 %   `article` accepts only 10pt, 11pt or 12pt. For 10.5pt, put \fontsize{10.5pt}{12.6pt}\selectfont
 %   right after \begin{document}.
 % Compile with: tectonic master.tex   (XeTeX: Unicode text, so ATS parsers can extract it)

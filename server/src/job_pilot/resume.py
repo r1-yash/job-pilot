@@ -1,4 +1,8 @@
-"""Fact-check tailored resumes against the master, and compile them to one-page PDFs.
+"""Fact-check tailored resumes against the master, and compile them to PDFs of the target length.
+
+Length: facts.yaml `resume.pages` (1-3), else the level default (config.target_pages). A tailored
+build must have exactly that many pages, and with 2+ pages a last page at least half full. With
+fallback=true (the master's relevant content can't fill it) it may have one page fewer.
 
 A tailored .tex may only REORDER, DROP and lightly REWORD what is already in the master
 (facts.yaml `resume_tex`, default resume/master.tex).
@@ -342,6 +346,99 @@ def pdf_pages(pdf: Path) -> int:
         raise ResumeError(f"can't read {pdf.name} as a PDF: {e}") from e
 
 
+MIN_LAST_PAGE_FILL = 0.5
+
+
+def _text_ys(page) -> list[float]:
+    ys: list[float] = []
+
+    def visit(text, cm, tm, _font, _size):
+        if text.strip():
+            ys.append(tm[4] * cm[1] + tm[5] * cm[3] + cm[5])
+
+    page.extract_text(visitor_text=visit)
+    return ys
+
+
+def last_page_fill(pdf: Path) -> float:
+    """How far down the last page the text reaches, 0.0 (empty) to 1.0 (to the bottom margin).
+    The text area runs from the highest text line (the top margin) to a bottom margin of the same
+    size. Raises ResumeError if the PDF can't be read."""
+    from pypdf import PdfReader
+
+    try:
+        reader = PdfReader(str(pdf))
+        pages = list(reader.pages)
+        first, last = _text_ys(pages[0]), _text_ys(pages[-1])
+        height = float(pages[-1].mediabox.height)
+    except Exception as e:
+        raise ResumeError(f"can't read {pdf.name} as a PDF: {e}") from e
+    if not last:
+        return 0.0
+    top = max(first + last)
+    bottom = height - top
+    if top <= bottom:
+        return 1.0
+    return max(0.0, min(1.0, (top - min(last)) / (top - bottom)))
+
+
+def allowed_pages(n: int) -> list[int]:
+    """Page counts the stage and submit checks accept: the target, or one fewer (the fallback)."""
+    return [n - 1, n] if n > 1 else [1]
+
+
+def page_fit(pages: int, n: int, fill: float, fallback: bool = False) -> tuple[bool, str]:
+    """(ok, message) for a tailored build of `pages` pages against the target `n`.
+    Exactly n pages, and with 2+ pages the last at least MIN_LAST_PAGE_FILL full. With fallback
+    (the content can't fill n pages), n-1 pages instead, under the same fill rule."""
+    want = n - 1 if fallback else n
+    if want < 1:
+        return False, "There is no fallback below 1 page. Build without fallback."
+    s = "s" if want != 1 else ""
+    if pages > want:
+        return False, (f"Resume is {pages} pages. It must be exactly {want} page{s}: cut content (drop the "
+                       "least relevant bullets or projects) or tighten spacing, then build again.")
+    if pages < want:
+        hint = ("" if fallback else
+                f" If the master has nothing more that is relevant, build with fallback=true for {n - 1} "
+                f"page{'s' if n - 1 != 1 else ''} and tell the user." if n > 1 else "")
+        return False, (f"Resume is {pages} page{'s' if pages != 1 else ''} but must be {want}: put back the "
+                       f"most relevant master bullets or projects that were dropped.{hint}")
+    if want > 1 and fill < MIN_LAST_PAGE_FILL:
+        hint = (" Or, if the master has nothing more that is relevant, cut to "
+                f"{n - 1} page{'s' if n - 1 != 1 else ''} and build with fallback=true." if not fallback else
+                " Or cut and tighten it onto fewer pages.")
+        return False, (f"The last page is only {fill:.0%} full; it must be at least {MIN_LAST_PAGE_FILL:.0%}. "
+                       f"Put back relevant master bullets or projects (never padding or extra space).{hint}")
+    if fallback:
+        return True, (f"FALLBACK: {want} page{s} instead of the target {n}, because the content doesn't fill "
+                      f"{n}. Tell the user.")
+    return True, ""
+
+
+def section_order_warning(tex: str, level: str | None) -> str | None:
+    """A note when the section order doesn't match the level: EDUCATION first for a fresher,
+    EXPERIENCE first for mid and senior. Not an error: the user may prefer another order."""
+    if level not in ("fresher", "mid", "senior"):
+        return None
+    titles = [t.upper() for t in section_titles(tex)]
+
+    def pos(name: str) -> int | None:
+        for cand in (name, *SECTION_ALIASES[name]):
+            if cand in titles:
+                return titles.index(cand)
+        return None
+
+    edu, exp = pos("EDUCATION"), pos("EXPERIENCE")
+    if edu is None or exp is None:
+        return None
+    if level == "fresher" and exp < edu:
+        return "For a fresher, EDUCATION usually comes before EXPERIENCE."
+    if level != "fresher" and edu < exp:
+        return f"For a {level} candidate, EXPERIENCE usually comes before EDUCATION."
+    return None
+
+
 def compile_pdf(tex_path: Path, out_pdf: Path) -> int:
     """Compile with tectonic, move the PDF to out_pdf, return its page count (read from the PDF)."""
     exe = tectonic()
@@ -385,15 +482,22 @@ def keep_entry_sections(facts: dict) -> list[str]:
     return [str(x) for x in v] if isinstance(v, list) else ["EXPERIENCE"]
 
 
-def build_job(job_id: str, check_only: bool = False) -> str:
+def build_job(job_id: str, check_only: bool = False, fallback: bool = False) -> str:
     facts = config.facts()
+    targets = config.targets(required=False)
+    n = config.target_pages(facts, targets)
+    level = config.experience_profile(targets)["level"]
     master = master_path(facts)
     if not master.exists():
         return f"ERROR: master resume {master} not found. Run /job-pilot:job-search init first."
     tex = paths.job_dir(job_id) / "resume.tex"
     if not tex.exists():
         return f"ERROR: {tex} not found. Write the tailored copy of the master there first."
-    res = check_against_master(master.read_text(encoding="utf-8"), tex.read_text(encoding="utf-8"), facts)
+    tex_text = tex.read_text(encoding="utf-8")
+    res = check_against_master(master.read_text(encoding="utf-8"), tex_text, facts)
+    order = section_order_warning(tex_text, level)
+    if order:
+        res.warnings.append(order + " Keep the master's section order unless the user asked otherwise.")
     out = [f"WARN  {w}" for w in res.warnings] + [f"ERROR {e}" for e in res.errors]
     if res.errors:
         out.append(f"\nFact-check FAILED ({len(res.errors)} error(s)). No PDF built. Fix the .tex, never the checker.")
@@ -402,26 +506,30 @@ def build_job(job_id: str, check_only: bool = False) -> str:
     if check_only:
         return "\n".join(out)
     pdf = tex.parent / pdf_name(facts)
-    # Remove the outputs of earlier builds first, so a stale one-page PDF never sits next to a
-    # source that no longer fits.
+    # Remove the outputs of earlier builds first, so a stale PDF never sits next to a source that
+    # no longer fits.
     for old in [pdf, *tex.parent.glob(f"{pdf.stem}_DRAFT_*pages.pdf")]:
         old.unlink(missing_ok=True)
     tmp = tex.parent / f"{pdf.stem}.building.pdf"
     try:
         pages = compile_pdf(tex, tmp)
+        fill = last_page_fill(tmp)
     except ResumeError:
         tmp.unlink(missing_ok=True)
         raise
-    if pages == 1:
+    ok, msg = page_fit(pages, n, fill, fallback)
+    s = "s" if pages != 1 else ""
+    if ok:
         tmp.replace(pdf)
-        out.append(f"Built {pdf} (1 page)")
+        out.append(f"Built {pdf} ({pages} page{s})" + (f". Last page {fill:.0%} full." if pages > 1 else ""))
+        if msg:
+            out.append(msg)
         return "\n".join(out)
     draft = tex.parent / f"{pdf.stem}_DRAFT_{pages}pages.pdf"
     tmp.replace(draft)
-    out.append(f"ERROR Resume is {pages} pages. It must be exactly 1 page: cut content (drop the least "
-               "relevant bullets) or tighten spacing, then build again.")
-    out.append(f"\nBuild FAILED. No resume PDF was made; the over-length draft is {draft.name}, for "
-               "reference only. Do not mark the job prepared.")
+    out.append(f"ERROR {msg}")
+    out.append(f"\nBuild FAILED. No resume PDF was made; the draft is {draft.name}, for reference only. "
+               "Do not mark the job prepared.")
     return "\n".join(out)
 
 
@@ -577,6 +685,9 @@ def build_master(approved: bool = False) -> str:
     pdf = src.with_suffix(".pdf")
     pages = compile_pdf(src, pdf)
     out = [f"Built {pdf} ({pages} page{'s' if pages != 1 else ''}) from {src.name}. Not fact-checked (master mode)."]
+    order = section_order_warning(src.read_text(encoding="utf-8"), config.experience_profile()["level"])
+    if order:
+        out.append(f"WARN  {order} Reorder the sections unless the user prefers this order.")
     n_src = source_pages(facts)
     if n_src is not None and pages > n_src:
         out.append(f"WARN  The master is {pages} pages but the source resume was {n_src}. The content is the same, "

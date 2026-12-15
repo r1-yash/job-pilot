@@ -137,6 +137,24 @@ def run() -> str:
         if nulls:
             warn.append(f"{len(nulls)} unanswered form answer(s) (asked when needed): {', '.join(nulls[:12])}"
                         + (" ..." if len(nulls) > 12 else ""))
+        try:
+            prof = config.experience_profile()
+            pages = config.target_pages(facts)
+        except config.ConfigError as e:
+            prof, pages = None, None
+            fail.append(str(e))
+        if prof is not None:
+            if prof["level"] is None:
+                warn.append("targets.yaml profile has no years_experience or level: init asks for them "
+                            "(they set the resume length and how triage reads years of experience)")
+            rec = config.recommended_pages(prof["level"])
+            years = prof["years_experience"]
+            ok.append(f"level: {prof['level'] or 'not set'}"
+                      + (f" ({years:g} years)" if years is not None else "")
+                      + f", tailored resume: {pages} page{'s' if pages != 1 else ''}")
+            if pages > rec:
+                warn.append(f"resume.pages is {pages}, more than the {rec} recommended for "
+                            f"{prof['level'] or 'an unset level'} (allowed: the user chose it)")
         master = resume.master_path(facts)
         if master.exists():
             ok.append(f"master resume: {master}")

@@ -35,3 +35,28 @@ def test_doctor_detects_upload_dir_mismatch(home, monkeypatch, tmp_path):
     (tmp_path / "elsewhere").mkdir()
     out = doctor.run()
     assert "outside the data folder" in out
+
+
+def test_doctor_shows_level_and_resume_length(home):
+    import yaml
+
+    workspace.init_workspace()
+    out = doctor.run()
+    assert "no years_experience or level" in out and "tailored resume: 1 page" in out
+
+    t = yaml.safe_load((home / "targets.yaml").read_text())
+    t["profile"] = {"years_experience": 7, "level": None}
+    (home / "targets.yaml").write_text(yaml.safe_dump(t))
+    out = doctor.run()
+    assert "level: senior (7 years), tailored resume: 2 pages" in out
+    assert "more than the" not in out
+
+    f = yaml.safe_load((home / "facts.yaml").read_text())
+    f["resume"] = {"pages": 3}
+    (home / "facts.yaml").write_text(yaml.safe_dump(f))
+    out = doctor.run()
+    assert "resume.pages is 3, more than the 2 recommended for senior" in out
+
+    f["resume"] = {"pages": 5}
+    (home / "facts.yaml").write_text(yaml.safe_dump(f))
+    assert "[FAIL] facts.yaml resume.pages must be 1, 2 or 3" in doctor.run()

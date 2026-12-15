@@ -5,7 +5,9 @@ submit_check enforces facts.yaml apply_policy and the upload folder:
   - verdict is only_verdict (default apply), status is prepared or filled
   - under daily_submit_cap (if set), not on hold, not already in submissions.log
   - upload/ holds exactly one file, byte-identical to this job's tailored PDF
-  - that PDF is exactly one page (counted again here, not trusted from build_resume)
+  - that PDF has the target page count: facts.yaml resume.pages, else the level's default, else 1
+    (or one fewer, the fallback), and with 2+ pages a last page at least half full (counted again
+    here, not trusted from build_resume)
 "Every field was answered from facts.yaml" can't be checked by code: the skill enforces it.
 """
 from __future__ import annotations
@@ -45,14 +47,22 @@ def is_logged(entries: list[list[str]], job_id: str) -> bool:
 
 
 # ---------------------------------------------------------------- job PDF and upload folder
-def one_page_problem(pdf: Path) -> str | None:
-    """None if the PDF is exactly one page, else why not. Never trusts the build step."""
+def page_problem(pdf: Path, facts: dict) -> str | None:
+    """None if the PDF has an allowed page count and fill, else why not. Never trusts the build step."""
     try:
+        n = config.target_pages(facts, config.targets(required=False))
         pages = resume.pdf_pages(pdf)
-    except resume.ResumeError as e:
+        fill = resume.last_page_fill(pdf) if pages > 1 else 1.0
+    except (resume.ResumeError, config.ConfigError) as e:
         return str(e)
-    if pages != 1:
-        return f"{pdf.name} is {pages} pages; a resume must be exactly 1 page (cut content and run build_resume again)"
+    allowed = resume.allowed_pages(n)
+    if pages not in allowed:
+        want = "exactly 1 page" if n == 1 else f"{n} pages (or {n - 1} as a fallback)"
+        return (f"{pdf.name} is {pages} page{'s' if pages != 1 else ''}; a resume must be {want} "
+                "(fix the content and run build_resume again)")
+    if pages > 1 and fill < resume.MIN_LAST_PAGE_FILL:
+        return (f"{pdf.name}'s last page is only {fill:.0%} full; it must be at least "
+                f"{resume.MIN_LAST_PAGE_FILL:.0%} (run build_resume again)")
     return None
 
 
@@ -77,7 +87,7 @@ def upload_problem(job_id: str, facts: dict) -> str | None:
         return f"upload folder must hold exactly this job's PDF, it holds {len(files)} file(s) (run stage_upload)"
     if files[0].name != pdf.name or not filecmp.cmp(files[0], pdf, shallow=False):
         return "the file in the upload folder is not this job's PDF (run stage_upload)"
-    return one_page_problem(files[0])
+    return page_problem(files[0], facts)
 
 
 def stage_upload(job_id: str) -> str:
@@ -97,7 +107,7 @@ def stage_upload(job_id: str) -> str:
         return f"ERROR: jobs/{job_id}/ has no tailored resume.tex and PDF. Run prepare (build_resume) first."
     if tex.stat().st_mtime > pdf.stat().st_mtime:
         return f"ERROR: {tex.name} changed after {pdf.name} was built. Run build_resume({job_id!r}) again."
-    pages = one_page_problem(pdf)
+    pages = page_problem(pdf, facts)
     if pages:
         return f"ERROR: {pages}. Nothing was staged."
     master = resume.master_path(facts)

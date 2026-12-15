@@ -119,16 +119,21 @@ def extract_resume_text(path: str) -> str:
 
 @tool
 def build_resume(job_id: str | None = None, check_only: bool = False, master: bool = False,
-                 approved: bool = False) -> str:
-    """Fact-check and compile a resume. A tailored resume must be exactly one page.
+                 approved: bool = False, fallback: bool = False) -> str:
+    """Fact-check and compile a resume. A tailored resume must have exactly the target page count:
+    facts.yaml `resume.pages` (1-3), else the default for the level in targets.yaml `profile`
+    (fresher 1, mid 1, senior 2), else 1. With 2+ pages the last page must be at least half full.
 
     Job mode (job_id given): checks jobs/<job_id>/resume.tex against the master resume and
     facts.yaml, then compiles it to jobs/<job_id>/<Name>_Resume.pdf. ERROR lines block the PDF:
-    fix the .tex, never the checker. WARN lines list new wording to review by hand. Over one page,
-    the build FAILS: no resume PDF is made, only a *_DRAFT_<n>pages.pdf; drop bullets or projects.
+    fix the .tex, never the checker. WARN lines list new wording to review by hand. With the wrong
+    page count or a sparse last page, the build FAILS: no resume PDF is made, only a
+    *_DRAFT_<n>pages.pdf. Too long: drop bullets or projects. Too short: put back relevant master
+    content, never padding. If the master has nothing more that is relevant, build again with
+    fallback=true, which accepts one page fewer than the target, and tell the user.
 
     Master mode (master=true, used only by init): compiles resume/master.draft.tex (or the master)
-    with no fact-check. The master may be longer than one page only for more content, not looser layout:
+    with no fact-check. The master may be longer than the target only for more content, not looser layout:
     it WARNs when it has more pages than facts.yaml `resume_source`. It lists every link (anchor -> URL),
     WARNs on a link only on a tiny or generic word, and ERRORs if a facts.yaml URL isn't a link in the PDF
     (approval is then refused). Pass approved=true ONLY after the user has looked at the rendered PDF
@@ -139,13 +144,15 @@ def build_resume(job_id: str | None = None, check_only: bool = False, master: bo
         check_only: job mode only: run the fact-check without compiling.
         master: build the master draft instead of a job resume.
         approved: master mode only: the user approved the PDF, save the draft as the master.
+        fallback: job mode only: accept one page fewer than the target, because the master's relevant
+            content can't fill it. Use only after a build without it failed as too short.
     """
     try:
         if master:
             return resume.build_master(approved)
         if not job_id:
             return "ERROR: give a job_id, or master=true."
-        return resume.build_job(job_id, check_only)
+        return resume.build_job(job_id, check_only, fallback)
     except (resume.ResumeError, ConfigError, ValueError) as e:
         return _err(e)
 

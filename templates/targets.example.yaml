@@ -12,6 +12,14 @@
 #                                               (applying on Workday needs an account: you create it)
 # Check a slug with: fetch_jobs(company="<slug>", dry_run=true)
 
+# Your experience level. init asks for your years of experience and derives the level:
+#   fresher (0-1 years), mid (2-5), senior (6+). You can override the level.
+# It sets the default resume length (facts.yaml resume.pages), the section order of your resume,
+# and how triage compares a job's years requirement with yours.
+profile:
+  years_experience: null     # full-time years, e.g. 3 (partial years count down, never up)
+  level: null                # fresher | mid | senior (null = derived from years_experience)
+
 companies:
   # Placeholders: replace with real companies you want to watch.
   - {name: Example Corp,     ats: greenhouse, slug: examplecorp}
