@@ -4,10 +4,11 @@ Instructions for working on the job-pilot plugin itself. The plugin's runtime be
 
 ## What this repo is
 
-A Claude Code plugin. It has three parts:
+A Claude Code plugin. It has four parts:
 
-- `skills/job-search/SKILL.md`: the `/job-pilot:job-search` skill. It holds the modes (init, doctor, find, triage, status, prepare, apply, run), the hard rules, the triage rubric and the templates.
-- `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 12 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, stage_upload, submit_check, submit_next and submit_log.
+- `skills/job-search/SKILL.md`: the `/job-pilot:job-search` skill. It holds the modes (init, doctor, find, triage, status, prepare, apply, run, dashboard), the hard rules, the triage rubric and the templates.
+- `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 16 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, stage_upload, submit_check, submit_next, submit_log, add_job, open_dashboard, queue_next and queue_update. It also serves the dashboard page (`dashboard.py`, `dashboard.html`).
+- `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and the pilotfish browser. Both are pointed at `${user_config.job_pilot_home}/upload`.
 
 User data never lives in this repo. It is kept in the folder the user picks as `job_pilot_home` (default `~/job-pilot`).
@@ -66,6 +67,15 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - no CAPTCHA, login or account step;
   - no consent or attestation item left for the user (`auto_consent`);
   - a confirmation page, after a verification code if one is asked for (`auto_verify_code`).
+- **The dashboard:**
+  - It may never submit, change `apply_policy`, or set a verdict, a score, or the `prepared` and `filled` statuses. `submit_check` trusts those.
+  - Keep the 127.0.0.1 bind, the Host and Origin checks, the token and the nonce CSP. Tests pin them.
+  - Board text goes in through `textContent` only. No outside requests, so no web fonts or CDNs.
+  - Nothing in the server may write to stdout, which carries the MCP protocol.
+  - The page writes to `facts.yaml` only under `answers:`, through `answers.save`.
+- **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent.
+- **The hook** only observes: no output, always exit 0, and never the tool's input.
+- **`usage.py`** stores counts only, never chat text. Raise `VERSION` when the counting changes.
 - **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
 - **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help. Keep README setup to a few short steps. Don't put run statistics in the README.
 - **Commits:** small and staged by topic, messages in the imperative mood. Push straight to `main` (no pull requests), then check that CI passes on both Python versions.

@@ -5,7 +5,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 ## State
 
 - `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.1.1. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.1.1. v0.1.0 was never tagged. There is no git tag or GitHub release yet.
-- 132 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
+- 263 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
 - Workflow: commit on `main` by topic, run the tests and the scan, push directly. No pull requests.
@@ -45,12 +45,24 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - `submit_check` also blocks a job at a company applied to within `apply_policy.reapply_cooldown_days` (default 90 when the key is missing, `null` or 0 = off). Companies match by name, case and spacing ignored (`gate.recent_at_company`).
 - `submit_log(company=, title=, url=)` without a `job_id` records an application made outside job-pilot: a tracker row `manual__<company>__<title>` with `ats=manual`, `status=submitted`, plus a log line. The skill's `status` mode asks about replies and sets `rejected`, `interview` or `offer`.
 
+**Dashboard** (`dashboard.py`, `dashboard.html`, `queue.py`, `answers.py`, `permission.py`, `usage.py`, `hooks/`)
+- `open_dashboard` serves one page from a daemon thread in the MCP server, on 127.0.0.1 and a random port. The key travels in the URL fragment, then in a header.
+- **Why the session works a queue:** the page never starts Claude. `queue_next` claims an entry; with none, the session waits on `queue.wake` with a background shell loop, which uses no tokens. `queue.wake` is removed only under the queue lock and only when nothing is queued, so an entry added just before the wait isn't missed.
+- **One worker:** the session's server process holds `queue.worker.lock` until it exits. Two sessions would overwrite each other's resume in `upload/`. The lock also shows which entries a closed session left behind.
+- **`clicked`:** set with state `submitting`, right before the click. From then on the page asks "was it sent?" and never offers a plain retry.
+- **Company names:** `add_by_url` takes the name from `targets.yaml`, then the board, then the user. It never falls back to the slug, because the hold list and the cooldown match on the name. Both ignore case and spacing.
+- **`answers.save`:** ruamel.yaml keeps comments; the result is read back with PyYAML and must differ only in that answer. Text is quoted, so "no" stays text.
+- **History:** `tracker.update` and `append_new` add a line to `history.csv` when the status changes.
+- **Tokens:** Claude Code logs each message once per content block with the same usage (2,372 repeated IDs in a local check, none differing), so each ID counts once. Subagent logs carry the parent's `sessionId`. A message belongs to the queue entry being worked, else to the next job or step acted on in that turn. In two real sessions, about 70% of output tokens were job-pilot turns. A session forked from another repeats its earlier messages, so those count twice.
+- **Permission notice:** a `PermissionRequest` hook writes `permission.json`; `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `Stop` and `SessionEnd` remove it. `PostToolUse` on `queue_next` records which session works the queue.
+- **Design:** warm greys and ink; the one accent color is only for what needs the user. Light theme only.
+
 **Setup**
 - `init_workspace` creates the data folder from `templates/`.
 - `doctor` checks tools, the data folder, the upload folder, the profile, targets and the tracker.
 
 **Skill** (`skills/job-search/SKILL.md`)
-- Modes: init, doctor, find, triage, status, prepare, apply and run.
+- Modes: init, doctor, find, triage, status, prepare, apply, run and dashboard.
 - Hard rules 1–7.
 - `init` asks about three `apply_policy` settings. Claude changes each only when the user asks, and each defaults to `false`:
   - `auto_submit`: Claude clicks submit when every check passes.
@@ -95,6 +107,12 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 
 ## Known gaps
 
+- **The dashboard is untested in a live Claude Code session.** The page, server and queue were tested in Chrome with made-up data, and the hook script with made-up input. Still to check with the plugin installed:
+  1. The terminal's permission prompt still appears normally with the hook active.
+  2. The hook fires for pilotfish tools and inside subagents.
+  3. The banner clears after a denial. If the turn just stops, it may stay until the user's next message. Fallback: a `Notification` hook with the `permission_prompt` matcher.
+  4. The background wait wakes the session, and two jobs in a row end up filled in separate tabs.
+- **`add_job` on Workday and Workable** is tested only with made-up responses. Greenhouse, Lever, Ashby and SmartRecruiters were checked against real postings.
 - **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
 - **Filters can't combine** "entry-level anywhere" with "anything at home or remote" (finding 3).
 - **PDF link reading** is tested only on PDFs made by tectonic and pypdf. Resumes exported from Word, Google Docs or Canva may place links differently.
