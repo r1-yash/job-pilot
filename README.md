@@ -4,7 +4,7 @@
 
 A Claude Code plugin that runs your job search for you, and never makes anything up about you.
 
-**Status: v0.2, early.** It runs on your own machine, inside your own Claude Code. See [Known limitations](#known-limitations).
+**Status: v0.3, early.** It runs on your own machine, inside your own Claude Code. See [Known limitations](#known-limitations).
 
 | Step | What happens |
 |---|---|
