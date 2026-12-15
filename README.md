@@ -76,7 +76,7 @@ Claude gives you a link to a page on your own computer. Paste a job link there, 
 
 | Page | What you can do |
 |---|---|
-| **Home** | Paste job links or type any request. Find new jobs, rate them, or apply to the best few with one button. Watch progress and answer what Claude asks |
+| **Home** | Paste job links or type any request. Find new jobs, rate them, or apply to the best few with one button. Watch progress, answer what Claude asks, and see how many applications went out each day of the last year |
 | **Jobs** | Search and filter your jobs, read why each got its rating, open its resume and form answers, and apply to one or several |
 | **Applications** | Record interviews, offers and rejections, each with its date, and add applications you made yourself |
 | **Profile** | Fill in facts that forms ask for and your profile lacks |

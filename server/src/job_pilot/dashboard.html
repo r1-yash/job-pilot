@@ -9,14 +9,18 @@
   color-scheme: light dark;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 36px;
   --t-xs: 0.78rem; --t-sm: 0.875rem; --t-md: 0.9375rem; --t-lg: 1.125rem; --t-xl: 1.5rem;
-  --bg: light-dark(oklch(97.6% 0.004 160), oklch(17.5% 0.008 165)); --card: light-dark(oklch(100% 0 0), oklch(21.5% 0.009 165));
-  --sunk: light-dark(oklch(95.6% 0.006 160), oklch(25.5% 0.011 165)); --line: light-dark(oklch(91% 0.007 160), oklch(30.5% 0.012 165)); --edge: light-dark(oklch(66% 0.012 160), oklch(52% 0.015 165));
-  --ink: light-dark(oklch(22% 0.015 165), oklch(95% 0.006 160)); --ink2: light-dark(oklch(38% 0.014 165), oklch(82% 0.009 160)); --dim: light-dark(oklch(49% 0.014 165), oklch(69% 0.012 160));
-  --go: light-dark(oklch(45% 0.105 162), oklch(76% 0.14 160)); --go-ink: light-dark(oklch(99% 0.005 160), oklch(18% 0.03 165)); --go-soft: light-dark(oklch(94.5% 0.035 162), oklch(29% 0.045 163)); --go-hover: light-dark(oklch(39% 0.095 162), oklch(82% 0.13 160));
-  --you: light-dark(oklch(50% 0.12 55), oklch(82% 0.13 78)); --you-soft: light-dark(oklch(97% 0.03 80), oklch(26.5% 0.035 70)); --you-line: light-dark(oklch(84% 0.09 75), oklch(45% 0.07 72)); --bad: light-dark(oklch(50% 0.17 27), oklch(75% 0.14 25));
-  --shade: light-dark(oklch(20% 0.02 165 / 0.35), oklch(8% 0.01 165 / 0.6)); --lift: 0 1px 2px light-dark(oklch(20% 0.02 165 / 0.06), oklch(0% 0 0 / 0.3));
+  /* Colors, radii and shadows adapted from BoardUI (MIT, see THIRD_PARTY_NOTICES.md). */
+  --bg: light-dark(#ffffff, #121212); --card: light-dark(#ffffff, #1b1b1b); --panel: light-dark(#f7f7f7, #171717);
+  --sunk: light-dark(#f7f7f7, #262626); --line: light-dark(#ebebeb, #2e2e2e); --edge: light-dark(#d4d4d4, #404040);
+  --ink: light-dark(#0a0a0a, #fafafa); --ink2: light-dark(#404040, #d4d4d4); --dim: light-dark(#6b6b6b, #a1a1a1);
+  --go: light-dark(#155dfc, #5aa5ff); --go-top: #2b7fff; --go-end: #155dfc; --go-ink: #ffffff; --go-soft: light-dark(#dbeafe, #16244f);
+  --you: light-dark(#894b00, #f0b100); --you-soft: light-dark(#fffbe6, #221b0b); --you-line: light-dark(#ffe58a, #574312); --bad: light-dark(#c10007, #ff6467);
+  --lime: light-dark(#d8f999, #23350a); --lime-ink: light-dark(#3c6300, #9ae600); --yellow: light-dark(#fff085, #3a2407); --yellow-ink: light-dark(#733e0a, #f0b100);
+  --rose: light-dark(#ffccd3, #3d0c1a); --rose-ink: light-dark(#a50036, #ff8da1); --cyan: light-dark(#a2f4fd, #0a2c38); --cyan-ink: light-dark(#005f78, #00d3f2); --purple: light-dark(#f3e8ff, #371a5c); --purple-ink: light-dark(#8200db, #dab2ff);
+  --a0: light-dark(#ebebeb, #262626); --a1: light-dark(#ddd6ff, #3b2a6b); --a2: light-dark(#a684ff, #6a45c9); --a3: light-dark(#8e51ff, #8e51ff); --a4: light-dark(#5d0ec0, #c4b4ff);
+  --shade: rgb(0 0 0 / 0.35); --lift: 0 1px 1px rgb(0 0 0 / 0.05); --float: 0 1px 12px rgb(0 0 0 / 0.06), 0 0 1px rgb(0 0 0 / 0.32);
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --r: 12px; --r-in: 8px;
+  --r: 16px; --r-in: 10px;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
@@ -26,7 +30,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--t-md
 h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
-h1 { font-size: var(--t-xl); letter-spacing: -0.02em; }
+h1 { font-size: var(--t-xl); margin-top: var(--s2); letter-spacing: -0.02em; }
 h2 { font-size: var(--t-lg); letter-spacing: -0.01em; }
 h3 { font-size: var(--t-md); }
 a { color: inherit; text-decoration: none; }
@@ -38,15 +42,15 @@ button { cursor: pointer; }
 .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 
 /* controls */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 36px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); font-weight: 550; white-space: nowrap; transition: background-color 120ms, border-color 120ms; }
-.btn.go { background: var(--go); border-color: var(--go); color: var(--go-ink); }
-.btn.plain { border-color: transparent; background: none; padding: 0 var(--s2); color: var(--dim); font-weight: 500; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 var(--s3); box-shadow: var(--lift); border: 1px solid var(--line); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); font-weight: 550; white-space: nowrap; transition: background-color 120ms, border-color 120ms; }
+.btn.go { background: linear-gradient(var(--go-top), var(--go-end)); border-color: var(--go-end); color: var(--go-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25); }
+.btn.plain { border-color: transparent; background: none; box-shadow: none; padding: 0 var(--s2); color: var(--dim); font-weight: 500; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { border-color: var(--edge); background: var(--sunk); }
-  .btn.go:hover:not(:disabled) { background: var(--go-hover); border-color: var(--go-hover); }
+  .btn.go:hover:not(:disabled) { background: linear-gradient(var(--go-top), var(--go-top)); border-color: var(--go-top); }
   .btn.plain:hover { border-color: transparent; color: var(--ink); }
-  .nav button:hover, .pipe button:hover, .jobs li:hover { background: var(--sunk); }
+  .nav button:not([aria-current]):hover { background: light-dark(#ebebeb, #262626); } .pipe button:hover, .jobs tbody tr:hover { background: var(--sunk); }
   .open:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
 }
 .field { width: 100%; min-width: 0; min-height: 36px; padding: 0 var(--s3); border: 1px solid var(--edge); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); }
@@ -57,16 +61,16 @@ label { display: block; margin-bottom: var(--s1); font-size: var(--t-sm); font-w
 .ask { display: flex; gap: var(--s2); } .ask .field { flex: 1; }
 
 /* shell */
-.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); max-width: 1480px; margin-inline: auto; min-height: 100dvh; }
-.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s5) var(--s4); border-right: 1px solid var(--line); overflow-y: auto; }
-.brand { padding: 0 var(--s3); font-size: var(--t-lg); font-weight: 650; letter-spacing: -0.02em; }
+.app { display: grid; grid-template-columns: 284px minmax(0, 1fr); max-width: 1480px; margin-inline: auto; min-height: 100dvh; }
+.side { position: sticky; top: var(--s3); height: calc(100dvh - 2 * var(--s3)); margin: var(--s3) 0 var(--s3) var(--s3); display: flex; flex-direction: column; gap: var(--s4); padding: var(--s3); border: 1px solid light-dark(#ffffff, #27272a); border-radius: 24px; background: var(--panel); box-shadow: var(--float); overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: var(--s2); padding: var(--s2); font-weight: 600; } .brand span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(var(--go-top), var(--go-end)); color: var(--go-ink); }
+svg.i { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .btn svg.i { width: 18px; height: 18px; }
 .nav { display: grid; gap: 2px; }
-.nav button { display: flex; justify-content: space-between; align-items: center; min-height: 38px; padding: 0 var(--s3); border: 0; border-radius: var(--r-in); background: none; font-weight: 500; color: var(--ink2); text-align: left; }
-.nav button[aria-current] { background: var(--go-soft); color: var(--go); font-weight: 600; }
-.nav .num { font-size: var(--t-sm); font-weight: 500; color: var(--dim); }
-.nav .num.hot { padding: 0 7px; border-radius: 99px; background: var(--you); color: var(--card); font-weight: 600; }
-.facts { margin-top: auto; padding: var(--s3); font-size: var(--t-sm); display: grid; gap: 6px; border-top: 1px solid var(--line); }
-.facts div { display: flex; justify-content: space-between; gap: var(--s2); color: var(--dim); } .facts b { font-weight: 550; color: var(--ink2); } .facts b.on { color: var(--go); }
+.nav button { display: flex; align-items: center; gap: var(--s2); min-height: 38px; padding: 0 var(--s2); border: 0; border-radius: var(--r-in); background: none; font-size: var(--t-sm); font-weight: 500; color: var(--dim); text-align: left; }
+.nav button[aria-current] { background: linear-gradient(var(--go-top), var(--go-end)); color: var(--go-ink); box-shadow: 0 0 0 1px var(--go-top), inset 0 1px 0 rgb(255 255 255 / 0.25); }
+.nav .num { margin-left: auto; padding: 1px 5px; border-radius: 5px; background: light-dark(#ebebeb, #262626); font-size: var(--t-xs); font-weight: 600; } .nav .num.hot { background: var(--yellow); color: var(--yellow-ink); } .nav [aria-current] .num:not(.hot) { background: rgb(255 255 255 / 0.22); color: inherit; }
+.facts { margin-top: auto; padding: var(--s3); font-size: var(--t-sm); display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--lift); }
+.facts div { display: flex; justify-content: space-between; gap: var(--s2); color: var(--dim); } .facts b { font-weight: 550; color: var(--ink2); } .facts b { padding: 0 6px; border-radius: 6px; background: var(--sunk); } .facts b.on { background: var(--lime); color: var(--lime-ink); }
 .facts p { color: var(--ink2); font-weight: 550; margin-bottom: var(--s1); }
 .main { padding: var(--s5) var(--s6) var(--s6); min-width: 0; }
 .notice { display: flex; gap: var(--s3); margin-bottom: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--you-line); border-radius: var(--r); background: var(--you-soft); font-weight: 550; }
@@ -80,7 +84,7 @@ label { display: block; margin-bottom: var(--s1); font-size: var(--t-sm); font-w
 .quick { margin-top: var(--s3); }
 .best { display: inline-flex; align-items: stretch; } .best .btn { border-radius: var(--r-in) 0 0 var(--r-in); } .best select { width: auto; border-radius: 0 var(--r-in) var(--r-in) 0; border-color: var(--line); border-left: 0; padding-inline: var(--s2); font-weight: 550; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s5); align-items: start; margin-top: var(--s5); }
-.group + .group, .aside > * + * { margin-top: var(--s5); }
+.needs:not(:empty) { margin-top: var(--s5); } .needs ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--s3); } .needs .card + .card { margin: 0; } .group + .group, .aside > * + * { margin-top: var(--s5); }
 .group > h2, .aside h2 { display: flex; gap: var(--s2); margin-bottom: var(--s3); font-size: var(--t-md); }
 .group > h2 .num { color: var(--dim); font-weight: 500; }
 .card { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
@@ -92,7 +96,7 @@ label { display: block; margin-bottom: var(--s1); font-size: var(--t-sm); font-w
 .msg { margin-top: var(--s3); white-space: pre-line; overflow-wrap: anywhere; }
 .card form, .card .row { margin-top: var(--s3); }
 .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: var(--s4); font-size: var(--t-xs); color: var(--dim); }
-.steps li { padding-top: 6px; border-top: 4px solid var(--line); } .steps .done { border-top-color: var(--go); color: var(--ink2); } .steps .now { border-top-color: var(--go); color: var(--go); font-weight: 650; animation: pulse 1.6s ease-in-out infinite alternate; }
+.steps li { padding-top: 6px; border-top: 4px solid var(--edge); } .steps .done { border-top-color: var(--go-top); color: var(--ink2); } .steps .now { border-top-color: var(--go-top); color: var(--go); font-weight: 650; animation: pulse 1.6s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: 0.55; } }
 details summary { display: inline-flex; min-height: 28px; align-items: center; cursor: pointer; font-size: var(--t-sm); color: var(--ink2); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; } .card details { margin-top: var(--s2); }
 .log li { display: grid; grid-template-columns: 3.4rem 1fr; gap: var(--s2); padding: 3px 0; font-size: var(--t-sm); color: var(--ink2); overflow-wrap: anywhere; } .log time { color: var(--dim); }
@@ -104,15 +108,27 @@ details summary { display: inline-flex; min-height: 28px; align-items: center; c
 .pipe { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); padding: var(--s2); }
 .pipe button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: var(--s2) var(--s3); border: 0; border-radius: var(--r-in); background: none; color: var(--ink2); } .pipe b { font-size: var(--t-lg); font-weight: 650; color: var(--ink); }
 
+/* applications per day */
+.activity { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--s5); margin-top: var(--s4); } .activity h2 { font-size: var(--t-sm); font-weight: 500; color: var(--dim); letter-spacing: 0; }
+.big { display: flex; align-items: center; gap: var(--s2); font-size: 1.75rem; font-weight: 600; line-height: 1.3; } .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s3); } .tiles div { padding: var(--s2) var(--s3); border-radius: var(--r-in); background: var(--sunk); font-size: var(--t-xs); color: var(--dim); } .tiles b { display: block; font-size: var(--t-md); font-weight: 600; color: var(--ink); }
+details.add { margin-top: var(--s4); } .year { overflow-x: auto; scrollbar-width: none; } .cells { display: grid; grid-template-rows: 16px repeat(7, auto); grid-auto-flow: column; grid-auto-columns: minmax(11px, 1fr); gap: 3px; font-size: 11px; line-height: 14px; color: var(--dim); } .cells b { font-weight: 400; white-space: nowrap; width: 0; } .cells i { aspect-ratio: 1; border-radius: 3px; background: var(--a0); } .cells i.none { visibility: hidden; }
+.l1 { background: var(--a1) !important; } .l2 { background: var(--a2) !important; } .l3 { background: var(--a3) !important; } .l4 { background: var(--a4) !important; }
+.key { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: var(--s2); font-size: var(--t-xs); color: var(--dim); } .key i { width: 11px; height: 11px; border-radius: 3px; background: var(--a0); }
+
+/* tags */
+.tag { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; font-size: var(--t-sm); font-weight: 500; white-space: nowrap; background: var(--sunk); color: var(--dim); } .tag.lime { background: var(--lime); color: var(--lime-ink); } .tag.yellow { background: var(--yellow); color: var(--yellow-ink); } .tag.rose { background: var(--rose); color: var(--rose-ink); } .tag.cyan { background: var(--cyan); color: var(--cyan-ink); } .tag.purple { background: var(--purple); color: var(--purple-ink); }
+
 /* jobs */
 .bar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s4); } .bar .find { flex: 1 1 15rem; }
 .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunk); }
 .seg button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 7px; background: none; font-size: var(--t-sm); font-weight: 500; color: var(--ink2); } .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--lift); } .seg .num { margin-left: 5px; color: var(--dim); font-weight: 400; }
-.jobs li { display: grid; grid-template-columns: 20px 38px minmax(0, 1fr) 52px 104px 104px; gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); }
-.jobs li + li { border-top: 1px solid var(--line); }
-.jobs input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--go); }
+.sheetcard { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow: clip; } .sheetcard .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); } .top p { font-size: var(--t-sm); color: var(--dim); } .top p b { display: block; font-size: var(--t-md); font-weight: 600; color: var(--ink); }
+.search { flex: 0 1 280px; border-color: transparent; border-radius: 99px; background: var(--sunk); padding-inline: var(--s4); } .sheetcard .seg { margin: 0 var(--s4) var(--s3); width: fit-content; max-width: calc(100% - 2 * var(--s4)); }
+.jobs table { table-layout: fixed; } .jobs th { padding: 10px var(--s3); background: var(--sunk); border-block: 1px solid var(--line); } .jobs td { padding: 10px var(--s3); } .jobs tbody tr:first-child td { border-top: 0; } .jobs th:first-child, .jobs td:first-child { width: 48px; padding-left: var(--s4); } .jobs .c-tag { width: 132px; } .jobs .c-fit { width: 76px; } .jobs .c-do { width: 128px; text-align: right; } .jobs th:last-child, .jobs td:last-child { padding-right: var(--s4); } .jobs th button { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; } .jobs th[aria-sort] button { color: var(--ink); } .jobs .who { align-items: center; }
+input[type="checkbox"] { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--go-end); }
+.pages { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); } .pages .btn[aria-current] { border-color: var(--edge); color: var(--ink); } .sheetcard .empty { border: 0; }
 .open { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; min-width: 0; } .open p { font-size: var(--t-sm); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .open p.why { color: var(--ink2); }
-.fit { display: inline-grid; place-items: center; min-width: 40px; height: 28px; border-radius: 7px; background: var(--sunk); font-weight: 650; font-variant-numeric: tabular-nums; } .fit.good { background: var(--go-soft); color: var(--go); } .fit.none { background: none; color: var(--dim); font-weight: 400; }
+.fit { display: inline-grid; place-items: center; min-width: 40px; height: 28px; border-radius: 7px; background: var(--sunk); font-weight: 650; font-variant-numeric: tabular-nums; } .fit.good { background: var(--lime); color: var(--lime-ink); } .fit.none { background: none; color: var(--dim); font-weight: 400; }
 .jobs .do { text-align: right; }
 .bulk { position: sticky; bottom: var(--s4); display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--edge); border-radius: var(--r); background: var(--card); box-shadow: 0 8px 24px var(--shade); }
 .more { margin-top: var(--s4); }
@@ -131,9 +147,9 @@ table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); } th { p
 
 @media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } .main { padding-inline: var(--s5); } }
 @media (max-width: 52rem) {
-  .app { display: block; } .side { position: static; height: auto; gap: var(--s3); padding: var(--s4); border: 0; border-bottom: 1px solid var(--line); } .nav { display: flex; overflow-x: auto; } .nav button { gap: var(--s2); min-height: 44px; white-space: nowrap; } .facts { margin: 0; padding: var(--s2) var(--s3); display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); border: 0; } .facts p { width: 100%; margin: 0; }
+  .app { display: block; } .side { position: static; height: auto; margin: var(--s3); gap: var(--s3); padding: var(--s3); } .nav { display: flex; overflow-x: auto; } .nav button { gap: var(--s2); min-height: 44px; white-space: nowrap; } .facts { margin: 0; padding: var(--s2) var(--s3); display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); border: 0; } .facts p { width: 100%; margin: 0; }
   .main { padding: var(--s4); } .btn, .field, .seg button { min-height: 44px; } .field { font-size: 1rem; }
-  .jobs li { grid-template-columns: 20px minmax(0, 1fr) auto; } .jobs .face, .jobs .st { display: none; } .jobs .do { grid-column: 2 / -1; text-align: left; } .jobs .do:empty { display: none; }
+  .jobs .face, .jobs .c-tag { display: none; } .jobs .c-do { width: 104px; } .jobs .c-fit { width: 62px; } .activity { grid-template-columns: minmax(0, 1fr); } .pages .n { display: none; }
   .outside, .answers form { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -141,7 +157,7 @@ table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); } th { p
 </head>
 <body>
 <div class="app">
-  <header class="side"><p class="brand">job-pilot</p><nav class="nav" id="nav" aria-label="Pages"></nav><div class="facts" id="facts"></div></header>
+  <header class="side"><p class="brand"><span aria-hidden="true">j</span>job-pilot</p><nav class="nav" id="nav" aria-label="Pages"></nav><div class="facts" id="facts"></div></header>
   <main class="main">
     <div id="notice" class="notice" role="status" hidden><p></p></div>
     <div id="view" class="view"><p class="quiet">Reading your jobs…</p></div>
@@ -198,10 +214,14 @@ async function call(path, body) {
 const params = new URLSearchParams(location.search);
 const VIEWS = { home: "Home", jobs: "Jobs", applications: "Applications", profile: "Profile", usage: "Usage" };
 const view = { at: VIEWS[params.get("at")] ? params.get("at") : "home", q: params.get("q") || "", show: params.get("show") || "open" };
-const picked = new Set();
-let shown = 60;
+const picked = new Set(), PAGE = 15;
+let page = 0, sort = "-fit";
 function remember() { const p = new URLSearchParams(); for (const [k, v] of Object.entries(view)) if (v) p.set(k, v); history.replaceState(null, "", "?" + p); }
-function go(at, more = {}) { Object.assign(view, { at }, more); shown = 60; remember(); render(true); scrollTo(0, 0); }
+function go(at, more = {}) { Object.assign(view, { at }, more); page = 0; remember(); render(true); scrollTo(0, 0); }
+
+// Line icons, 24 by 24.
+const ICON = { home: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z", jobs: "M4 8h16v11H4zM9 8V5h6v3M4 13h16", applications: "M21 3L10 14M21 3l-7 18-4-7-7-4z", profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5", usage: "M5 20v-7M12 20V5M19 20v-10", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5", star: "M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z", bolt: "M13 3L5 14h6l-1 7 8-11h-6z" };
+function icon(name) { const NS = "http://www.w3.org/2000/svg", v = document.createElementNS(NS, "svg"), d = document.createElementNS(NS, "path"); v.setAttribute("viewBox", "0 0 24 24"); v.setAttribute("class", "i"); v.setAttribute("aria-hidden", "true"); d.setAttribute("d", ICON[name]); v.append(d); return v; }
 
 let S = null;
 const drawn = {};
@@ -243,7 +263,7 @@ function top_() {
 }
 function side() {
   const n = { home: mine().length, jobs: S.jobs.length, applications: S.applications.length, profile: S.questions.length, usage: "" };
-  draw($("#nav"), "nav", [view.at, n], () => Object.entries(VIEWS).map(([k, t]) => el("button", { type: "button", id: "nav-" + k, "aria-current": k === view.at ? "page" : null, onclick: () => go(k) }, t,
+  draw($("#nav"), "nav", [view.at, n], () => Object.entries(VIEWS).map(([k, t]) => el("button", { type: "button", id: "nav-" + k, "aria-current": k === view.at ? "page" : null, onclick: () => go(k) }, icon(k), t,
     n[k] ? el("span", { class: "num" + (k === "home" ? " hot" : ""), "aria-label": k === "home" ? `${n[k]} need you` : null }, fmt(n[k])) : "")));
   const P = S.policy, yes = (v, t) => el("div", {}, t, el("b", { class: v ? "on" : "" }, v ? "On" : "Off"));
   draw($("#facts"), "facts", [P, S.queue.worker_alive], () => [el("p", {}, S.queue.worker_alive ? "Claude is connected" : "Claude is not connected"),
@@ -326,8 +346,26 @@ function feed() {
   const E = S.queue.entries, by = f => E.filter(f), w = by(e => !yours(e) && ["working", "submitting"].includes(e.state)), q = by(e => ["queued", "parked"].includes(e.state));
   const ended = s => by(e => s.includes(e.state)).sort((a, b) => a.updated < b.updated ? 1 : -1), sent = ended(["submitted"]), other = ended(["done", "failed"]);
   const group = (name, list, make, cls) => list.length > 0 && el("section", { class: "group" }, el("h2", {}, name, el("span", { class: "num" }, list.length)), el("ul", { class: cls }, list.map(make)));
-  return [group("Needs you", mine(), needs), group("Working on it", w, working), group("Up next", q, line, "list"), group("Sent", sent.slice(0, 5), line, "list"), group("Finished", other.slice(0, 8), line, "list"),
-    !E.length && el("div", { class: "empty" }, el("h2", {}, "Nothing running"), el("p", {}, "Find new jobs, apply to your best matches, or paste a link above. Progress shows up here."))];
+  return [group("Working on it", w, working), group("Up next", q, line, "list"), group("Sent", sent.slice(0, 5), line, "list"), group("Finished", other.slice(0, 8), line, "list"),
+    !w.length && !q.length && !sent.length && !other.length && !mine().length && el("div", { class: "empty" }, el("h2", {}, "Nothing running"), el("p", {}, "Find new jobs, apply to your best matches, or paste a link above. Progress shows up here."))];
+}
+function activity() {
+  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, at = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const count = {}, now = new Date(); now.setHours(12, 0, 0, 0);
+  for (const a of S.applications) if (a.date) count[a.date] = (count[a.date] || 0) + 1;
+  const monday = at(now, -((now.getDay() + 6) % 7)), first = at(monday, -52 * 7), from = key(first), today = key(now);
+  const days = Object.entries(count).filter(([d]) => d >= from && d <= today), total = days.reduce((n, [, c]) => n + c, 0), week = days.filter(([d]) => d >= key(monday)).reduce((n, [, c]) => n + c, 0), top = Math.max(0, ...days.map(([, c]) => c));
+  let streak = 0; for (let d = count[today] ? now : at(now, -1); count[key(d)]; d = at(d, -1)) streak++;
+  const cells = []; let month = -1;
+  for (let w = 0; w < 53; w++) {
+    const start = at(first, w * 7), m = start.getMonth(), label = m !== month && w < 51 && (w > 0 || start.getDate() < 15); month = m;
+    cells.push(el("b", {}, label ? start.toLocaleDateString("en-GB", { month: "short" }) : ""));
+    for (let i = 0; i < 7; i++) { const d = at(start, i), k = key(d), c = count[k] || 0; cells.push(k > today ? el("i", { class: "none" }) : el("i", { class: c ? "l" + (c < 2 ? 1 : c < 4 ? 2 : c < 8 ? 3 : 4) : "", title: `${day(k)}: ${c || "no"} application${c === 1 ? "" : "s"}` })); }
+  }
+  const year = el("div", { class: "year" }, el("div", { class: "cells", role: "img", "aria-label": `${total} applications in the last year, at most ${top} in a day` }, cells));
+  requestAnimationFrame(() => { year.scrollLeft = year.scrollWidth; });
+  return [el("section", { class: "card activity" }, el("div", {}, el("h2", {}, "Applications in the last year"), el("p", { class: "big num" }, fmt(total), week > 0 && el("span", { class: "tag purple" }, `+${week} this week`)), el("div", { class: "tiles num" }, el("div", {}, el("b", {}, fmt(top)), "Best day"), el("div", {}, el("b", {}, `${streak} day${streak === 1 ? "" : "s"}`), "Streak"))),
+    el("div", {}, year, el("p", { class: "key", "aria-hidden": "true" }, "Less", ["", "l1", "l2", "l3", "l4"].map(c => el("i", { class: c })), "More")))];
 }
 const rated = j => j.fit_score !== "" && +j.fit_score >= 65;
 function aside() {
@@ -338,9 +376,9 @@ function aside() {
 }
 function quick() {
   const busy = k => S.queue.entries.some(e => e.kind === k && ["queued", "working", "needs_you"].includes(e.state)), unrated = S.jobs.filter(j => j.status === "found").length;
-  const b = (k, text, body = () => ({})) => { const x = el("button", { type: "button", class: "btn", disabled: busy(k), onclick: () => act(x, "task", { kind: k, ...body() }, said) }, busy(k) ? text + ": queued" : text); return x; };
+  const b = (k, text, ic, body = () => ({})) => { const x = el("button", { type: "button", class: "btn", disabled: busy(k), onclick: () => act(x, "task", { kind: k, ...body() }, said) }, icon(ic), busy(k) ? text + ": queued" : text); return x; };
   const count = el("select", { class: "field", "aria-label": "How many", "data-keep": true }, [1, 3, 5, 10, 20].map(v => el("option", { value: v, selected: v === 5 }, v)));
-  return [el("span", { class: "best" }, b("run", "Apply to the best", () => ({ count: +count.value })), count), b("find", "Find new jobs"), unrated > 0 && b("triage", `Rate ${fmt(unrated)} new job${unrated > 1 ? "s" : ""}`)];
+  return [el("span", { class: "best" }, b("run", "Apply to the best", "bolt", () => ({ count: +count.value })), count), b("find", "Find new jobs", "search"), unrated > 0 && b("triage", `Rate ${fmt(unrated)} new job${unrated > 1 ? "s" : ""}`, "star")];
 }
 function said(m) { const h = $("#cmd-help"); h.textContent = m; h.className = "help bad"; }
 function command() {
@@ -368,20 +406,30 @@ function applyButton(j) {
   if (inQueue(j.job_id)) return el("span", { class: "quiet small" }, "In the queue");
   const b = el("button", { type: "button", class: "btn", "aria-label": `Apply to ${j.title} at ${j.company}`, onclick: () => act(b, "apply", { job_id: j.job_id }) }, "Apply"); return b;
 }
+const TAG = { apply: ["Good match", "lime"], stretch: ["Stretch", "yellow"], skip: ["Skip", "rose"] };
+const PROGRESS = { prepared: "cyan", filled: "cyan", submitted: "purple", interview: "lime", offer: "lime", rejected: "rose" };
+const tag = (text, color) => el("span", { class: "tag " + (color || "") }, text);
 function jobRows() {
-  const q = view.q.trim().toLowerCase();
-  return S.jobs.filter(j => SHOW[view.show][1](j) && (!q || `${j.company} ${j.title} ${j.location}`.toLowerCase().includes(q))).sort((a, b) => (b.fit_score === "" ? -1 : +b.fit_score) - (a.fit_score === "" ? -1 : +a.fit_score));
+  const q = view.q.trim().toLowerCase(), down = sort[0] === "-" ? -1 : 1, val = sort.endsWith("fit") ? j => j.fit_score === "" ? -1 : +j.fit_score : j => (j.company + j.title).toLowerCase();
+  return S.jobs.filter(j => SHOW[view.show][1](j) && (!q || `${j.company} ${j.title} ${j.location}`.toLowerCase().includes(q))).sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * down; });
 }
+const free = j => !APPLIED.includes(j.status) && !inQueue(j.job_id);
 function jobList() {
-  const rows = jobRows();
+  const rows = jobRows(), pages = Math.max(1, Math.ceil(rows.length / PAGE)); page = Math.min(page, pages - 1);
+  const total = $("#total"); if (total) total.textContent = `${fmt(rows.length)} job${rows.length === 1 ? "" : "s"}`;
   if (!rows.length) return [el("div", { class: "empty" }, el("h2", {}, S.jobs.length ? "No jobs here" : "No jobs yet"), el("p", {}, S.jobs.length ? "Nothing fits this filter and search." : "Find new jobs from the companies you follow, or paste a link on the home page."), el("button", { type: "button", class: "btn", onclick: () => S.jobs.length ? go("jobs", { q: "", show: "all" }) : go("home") }, S.jobs.length ? "Show all jobs" : "Go to home"))];
-  return [el("ul", { class: "list jobs" }, rows.slice(0, shown).map(j => {
-    const can = !APPLIED.includes(j.status) && !inQueue(j.job_id);
-    if (!can) picked.delete(j.job_id);
-    return el("li", {}, el("input", { type: "checkbox", "data-keep": true, disabled: !can, checked: picked.has(j.job_id), "aria-label": `Select ${j.title} at ${j.company}`, onchange: ev => { ev.target.checked ? picked.add(j.job_id) : picked.delete(j.job_id); bulk(); } }), face(j.company),
-      el("button", { type: "button", class: "open", onclick: () => details(j.job_id) }, el("h3", {}, j.title), el("p", {}, [j.company, j.location].filter(Boolean).join(", ")), j.notes && el("p", { class: "why" }, j.notes)),
-      el("span", { class: "fit" + (j.fit_score === "" ? " none" : rated(j) ? " good" : ""), "aria-label": j.fit_score === "" ? "Not rated" : `Fit ${j.fit_score} of 100` }, j.fit_score === "" ? "" : j.fit_score), el("span", { class: "st quiet small" }, STATUS[j.status] || j.status), el("div", { class: "do" }, applyButton(j)));
-  })), rows.length > shown && el("button", { type: "button", class: "btn more", onclick: () => { shown += 100; render(true); } }, `Show more (${fmt(rows.length - shown)} left)`)];
+  const now = rows.slice(page * PAGE, (page + 1) * PAGE), can = now.filter(free), turn = n => { page = n; render(true); scrollTo(0, 0); };
+  for (const j of rows) if (!free(j)) picked.delete(j.job_id);
+  const check = (label, on, off, change) => el("input", { type: "checkbox", "data-keep": true, disabled: off, checked: on, "aria-label": label, onchange: change });
+  const th = (text, k, cls) => el("th", { scope: "col", class: cls, "aria-sort": sort.endsWith(k) ? (sort[0] === "-" ? "descending" : "ascending") : null }, el("button", { type: "button", id: "sort-" + k, onclick: () => { sort = sort === "-" + k ? k : sort === k ? "-" + k : k === "fit" ? "-fit" : k; turn(0); } }, text, sort.endsWith(k) ? (sort[0] === "-" ? " ↓" : " ↑") : ""));
+  const near = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter(n => n >= 0 && n < pages);
+  return [el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, check("Select this page", can.length > 0 && can.every(j => picked.has(j.job_id)), !can.length, ev => { for (const j of can) ev.target.checked ? picked.add(j.job_id) : picked.delete(j.job_id); render(true); })), th("Job", "role"), el("th", { class: "c-tag", scope: "col" }, "Rating"), th("Fit", "fit", "c-fit"), el("th", { class: "c-tag", scope: "col" }, "Progress"), el("th", { class: "c-do", scope: "col" }, el("span", { class: "visually-hidden" }, "Apply")))),
+    el("tbody", {}, now.map(j => el("tr", {}, el("td", {}, check(`Select ${j.title} at ${j.company}`, picked.has(j.job_id), !free(j), ev => { ev.target.checked ? picked.add(j.job_id) : picked.delete(j.job_id); bulk(); })),
+      el("td", {}, el("div", { class: "who" }, face(j.company), el("button", { type: "button", class: "open", title: j.notes || null, onclick: () => details(j.job_id) }, el("h3", {}, j.title), el("p", {}, [j.company, j.location].filter(Boolean).join(", "))))),
+      el("td", { class: "c-tag" }, TAG[j.verdict] ? tag(...TAG[j.verdict]) : tag("Not rated")), el("td", { class: "c-fit" }, j.fit_score !== "" && el("span", { class: "tag num", "aria-label": `Fit ${j.fit_score} of 100` }, j.fit_score)),
+      el("td", { class: "c-tag" }, ["found", "triaged", "skipped"].includes(j.status) ? "" : tag(STATUS[j.status] || j.status, PROGRESS[j.status])), el("td", { class: "c-do" }, applyButton(j)))))),
+    pages > 1 && el("div", { class: "pages" }, el("button", { type: "button", class: "btn", disabled: page === 0, onclick: () => turn(page - 1) }, "Previous"),
+      el("div", { class: "row n" }, near.map((n, i) => [i && n - near[i - 1] > 1 ? "…" : null, el("button", { type: "button", class: "btn" + (n === page ? "" : " plain"), "aria-label": `Page ${n + 1}`, "aria-current": n === page ? "page" : null, onclick: () => turn(n) }, n + 1)]).flat()), el("button", { type: "button", class: "btn", disabled: page === pages - 1, onclick: () => turn(page + 1) }, "Next"))];
 }
 function bulk() {
   const b = $("#bulk"); if (!b) return;
@@ -390,9 +438,11 @@ function bulk() {
   b.replaceChildren(el("span", {}, `${picked.size} selected`), el("div", { class: "row" }, el("button", { type: "button", class: "btn plain", onclick: () => { picked.clear(); render(true); } }, "Clear"), apply));
 }
 function jobs() {
-  return [el("h1", {}, "Jobs"), el("div", { class: "bar" }, el("div", { class: "find" }, el("label", { htmlFor: "q", class: "visually-hidden" }, "Search jobs"), el("input", { id: "q", class: "field", type: "search", "data-keep": true, value: view.q, placeholder: "Search company, role or place", autocomplete: "off", oninput: ev => { view.q = ev.target.value; shown = 60; remember(); $("#rows").replaceChildren(...jobList().filter(Boolean)); } })),
-    el("div", { class: "seg", role: "group", "aria-label": "Show" }, Object.entries(SHOW).map(([k, [t, f]]) => el("button", { type: "button", id: "show-" + k, "aria-pressed": String(view.show === k), onclick: () => go("jobs", { show: k }) }, t, el("span", { class: "num" }, fmt(S.jobs.filter(f).length)))))),
-    el("div", { id: "rows" }, jobList()), el("div", { id: "bulk", class: "bulk", hidden: true })];
+  const body = el("div", { id: "rows", class: "jobs" }), total = el("b", { id: "total", class: "num" });
+  const out = [el("h1", {}, "Jobs"), el("section", { class: "sheetcard" }, el("div", { class: "top" }, el("p", {}, "Total results", total), el("label", { htmlFor: "q", class: "visually-hidden" }, "Search jobs"), el("input", { id: "q", class: "field search", type: "search", "data-keep": true, value: view.q, placeholder: "Search company, role or place", autocomplete: "off", oninput: ev => { view.q = ev.target.value; page = 0; remember(); body.replaceChildren(...jobList().filter(Boolean)); } })),
+    el("div", { class: "seg", role: "group", "aria-label": "Show" }, Object.entries(SHOW).map(([k, [t, f]]) => el("button", { type: "button", id: "show-" + k, "aria-pressed": String(view.show === k), onclick: () => go("jobs", { show: k }) }, t, el("span", { class: "num" }, fmt(S.jobs.filter(f).length))))), body), el("div", { id: "bulk", class: "bulk", hidden: true })];
+  body.append(...jobList().filter(Boolean)); const n = jobRows().length; total.textContent = `${fmt(n)} job${n === 1 ? "" : "s"}`;
+  return out;
 }
 
 // ---------------------------------------------------------------- one job: its rating, answers and posting
@@ -430,7 +480,7 @@ function applications() {
   const help = el("p", { class: "help", id: "out-h", "aria-live": "polite" });
   const f = (id, label, type = "text", req = true) => el("div", {}, el("label", { htmlFor: id }, label), el("input", { id, name: id, class: "field", type, autocomplete: "off", "aria-required": String(req), "aria-describedby": "out-h" }));
   const save = el("button", { type: "submit", class: "btn" }, "Add it");
-  const outside = el("details", { "data-id": "outside" }, el("summary", {}, "Add one you applied to yourself"),
+  const outside = el("details", { class: "add", "data-id": "outside" }, el("summary", {}, "Add one you applied to yourself"),
     el("form", { novalidate: true, onsubmit: async ev => {
       ev.preventDefault();
       const form = ev.target, v = id => form.elements[id].value.trim(), say = m => { help.textContent = m; help.className = "help" + (m ? " bad" : ""); };
@@ -441,7 +491,7 @@ function applications() {
       if (!await act(save, "log", body, say)) for (const [k, x] of [["company", body.company], ["role", body.title], ["posting", body.url]]) form.elements[k].value = x;
     } }, el("div", { class: "outside" }, f("company", "Company"), f("role", "Role"), f("posting", "Link (optional)", "url", false), save), help));
   if (!S.applications.length) return [el("h1", {}, "Applications"), outside, el("div", { class: "empty" }, el("h2", {}, "No applications yet"), el("p", {}, "They appear here once one is submitted, with the date and what came of it."))];
-  return [el("h1", {}, "Applications"), outside, el("div", { class: "panel" }, el("table", {}, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
+  return [el("h1", {}, "Applications"), ...activity(), outside, el("div", { class: "panel" }, el("table", {}, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
     const sel = el("select", { id: "o-" + a.job_id, class: "field", "aria-label": `Outcome at ${a.company}`, onchange: () => act(sel, "outcome", { job_id: a.job_id, status: sel.value }) },
       [["submitted", "Waiting"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"]].map(([v, t]) => el("option", { value: v, selected: v === a.status }, t)));
     const note = el("input", { id: "n-" + a.job_id, class: "field", type: "text", value: a.note, autocomplete: "off", "aria-label": `Note on ${a.company}`, onchange: () => { const v = note.value; note.defaultValue = v; act(null, "outcome", { job_id: a.job_id, note: v }); } });
@@ -489,9 +539,11 @@ function render(force) {
   top_(); side();
   const v = $("#view");
   if (view.at === "home") {
-    if (!$("#feed")) { v.replaceChildren(command(), el("div", { class: "cols" }, el("div", { id: "feed" }), el("div", { id: "aside", class: "aside" }))); for (const k of ["feed", "aside", "quick", "view"]) delete drawn[k]; }
+    if (!$("#feed")) { v.replaceChildren(command(), el("div", { id: "needs", class: "needs" }), el("div", { id: "activity" }), el("div", { class: "cols" }, el("div", { id: "feed" }), el("div", { id: "aside", class: "aside" }))); for (const k of ["feed", "aside", "quick", "needs", "activity", "view"]) delete drawn[k]; }
     draw($("#quick"), "quick", [S.queue.entries.map(e => [e.kind, e.state]), S.jobs.filter(j => j.status === "found").length], quick);
-    draw($("#feed"), "feed", [S.queue, S.permission, S.questions, S.jobs.map(j => j.status)], feed);
+    draw($("#needs"), "needs", [mine(), S.questions], () => { const m = mine(); return m.length ? [el("section", { class: "group" }, el("h2", {}, "Needs you", el("span", { class: "num" }, m.length)), el("ul", {}, m.map(needs)))] : []; });
+    draw($("#activity"), "activity", [S.applications.map(a => a.date), new Date().toDateString()], activity);
+    draw($("#feed"), "feed", [S.queue, S.permission, S.jobs.map(j => j.status)], feed);
     draw($("#aside"), "aside", [S.best, S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], aside);
     return;
   }

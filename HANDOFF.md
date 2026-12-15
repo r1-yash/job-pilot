@@ -57,7 +57,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - **Permission notice:** a `PermissionRequest` hook writes `permission.json`; `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `Stop` and `SessionEnd` remove it. `PostToolUse` on `queue_next` records which session works the queue.
 - **Tasks:** an entry's `kind` is job, find, triage, run or ask. `run` is turned into one entry per job by the server (`_expand`), and reaches the session only when too few good matches exist.
 - **One tab:** pilotfish's `browser_tabs` lists and switches tabs but can't open one. In the first live run a second form wiped the first. So a form waiting for the user holds the tab, and other jobs are prepared and `parked`.
-- **Design:** one command box on top, what needs the user in amber, green for actions. Light and dark follow the system.
+- **Design:** the look is adapted from BoardUI (MIT, `THIRD_PARTY_NOTICES.md`). Its React and Tailwind code isn't used, so the page stays one file with no build step. The grid of applications per day is our own, and counts the dates in the submissions log.
 
 **Setup**
 - `init_workspace` creates the data folder from `templates/`.
