@@ -2,7 +2,8 @@
 
 Boards: Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday (public APIs only, no LinkedIn).
 Reads targets.yaml, filters by title and location, skips jobs already tracked, and writes each new
-job to jobs/<job_id>/{jd.md,meta.json} plus a tracker row with status=found.
+job to jobs/<job_id>/{jd.md,meta.json} plus a tracker row with status=found. add_by_url does the same
+for one posting the user gives by link, without the filters.
 """
 from __future__ import annotations
 
@@ -182,6 +183,25 @@ def fetch_ashby(slug: str, s: Settings) -> list[dict]:
     return jobs
 
 
+def _smartrecruiters_job(j: dict, slug: str, base: str, s: Settings) -> dict:
+    loc = j.get("location") or {}
+    loc_txt = ", ".join(x for x in (loc.get("city"), loc.get("region"), (loc.get("country") or "").upper()) if x)
+    home = s.country_name if s.country_code and (loc.get("country") or "").lower() == s.country_code else ""
+    return {
+        "id": str(j["id"]),
+        "title": j.get("name", ""),
+        "location": loc_txt,
+        "location_blob": f"{loc_txt} {loc.get('fullLocation', '')} {home}",
+        "remote": bool(loc.get("remote")),
+        "url": f"https://jobs.smartrecruiters.com/{slug}/{j['id']}",
+        "apply_url": f"https://jobs.smartrecruiters.com/{slug}/{j['id']}",
+        "posted": j.get("releasedDate", ""),
+        "department": (j.get("department") or {}).get("label", ""),
+        "commitment": (j.get("typeOfEmployment") or {}).get("label", ""),
+        "_detail": f"{base}/{j['id']}",
+    }
+
+
 def fetch_smartrecruiters(slug: str, s: Settings) -> list[dict]:
     """slug = SmartRecruiters company id (jobs.smartrecruiters.com/<slug>).
     With home_country set, only that country's postings are requested."""
@@ -190,23 +210,7 @@ def fetch_smartrecruiters(slug: str, s: Settings) -> list[dict]:
     jobs, offset = [], 0
     while True:
         data = get_json(f"{base}?limit=100&offset={offset}{country}")
-        for j in data.get("content", []):
-            loc = j.get("location") or {}
-            loc_txt = ", ".join(x for x in (loc.get("city"), loc.get("region"), (loc.get("country") or "").upper()) if x)
-            home = s.country_name if s.country_code and (loc.get("country") or "").lower() == s.country_code else ""
-            jobs.append({
-                "id": str(j["id"]),
-                "title": j.get("name", ""),
-                "location": loc_txt,
-                "location_blob": f"{loc_txt} {loc.get('fullLocation', '')} {home}",
-                "remote": bool(loc.get("remote")),
-                "url": f"https://jobs.smartrecruiters.com/{slug}/{j['id']}",
-                "apply_url": f"https://jobs.smartrecruiters.com/{slug}/{j['id']}",
-                "posted": j.get("releasedDate", ""),
-                "department": (j.get("department") or {}).get("label", ""),
-                "commitment": (j.get("typeOfEmployment") or {}).get("label", ""),
-                "_detail": f"{base}/{j['id']}",
-            })
+        jobs += [_smartrecruiters_job(j, slug, base, s) for j in data.get("content", [])]
         offset += 100
         if offset >= data.get("totalFound", 0) or not data.get("content"):
             break
@@ -265,6 +269,10 @@ def workday_country_facets(facets: list, country_name: str) -> dict[str, list[st
     return out
 
 
+def _workday_id(path: str) -> str:
+    return path.rsplit("_", 1)[-1] if "_" in path else path.rsplit("/", 1)[-1]
+
+
 def fetch_workday(slug: str, s: Settings) -> list[dict]:
     """slug = '<tenant>|<wdN>|<site>' from <tenant>.<wdN>.myworkdayjobs.com/<site>.
     Filters to home_country via the board's country facet when one matches, and searches each
@@ -287,7 +295,7 @@ def fetch_workday(slug: str, s: Settings) -> list[dict]:
                 seen.add(path)
                 loc = j.get("locationsText", "")
                 jobs.append({
-                    "id": path.rsplit("_", 1)[-1] if "_" in path else path.rsplit("/", 1)[-1],
+                    "id": _workday_id(path),
                     "title": j.get("title", ""),
                     "location": loc,
                     "location_blob": f"{loc} {s.country_name if facets else ''}",
@@ -399,6 +407,159 @@ def write_job(job_id: str, company: dict, job: dict) -> None:
     (d / "jd.md").write_text("\n".join(header) + job["description"] + "\n", encoding="utf-8")
 
 
+def _job_id(slug: str, posting_id: str) -> str:
+    return f"{safe_id(slug)}__{safe_id(posting_id)}"
+
+
+def _save(job_id: str, company: dict, job: dict) -> dict:
+    """Write jobs/<job_id>/ and return the tracker row (status found). Fetches a missing description."""
+    if "description" not in job:
+        try:
+            job["description"] = DETAILS[company["ats"]](job)
+        except Exception as e:
+            job["description"] = f"(description fetch failed: {e}; open the URL)"
+    job.pop("_detail", None)
+    write_job(job_id, company, job)
+    return {
+        "job_id": job_id, "company": company["name"], "title": job["title"],
+        "location": job["location"] + (" (remote)" if job["remote"] else ""),
+        "url": job["url"], "ats": company["ats"], "found_date": date.today().isoformat(),
+        "verdict": "", "fit_score": "", "status": "found", "notes": "",
+    }
+
+
+# ---------------------------------------------------------------- one job by its link
+class JobURLError(ValueError):
+    """The link can't be added. The message says why."""
+
+
+class UnsupportedBoard(JobURLError):
+    """Not a board we can read. The posting may still link to one, so it is worth opening the page."""
+
+
+class CompanyNameNeeded(JobURLError):
+    """The board doesn't state the company's name. The hold list and the reapply cooldown match on it."""
+
+
+_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]*")
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
+_WORKDAY_HOST = re.compile(r"([a-z0-9][a-z0-9-]*)\.(wd\d+)\.myworkdayjobs\.com")
+_LOCALE = re.compile(r"[a-z]{2}-[A-Za-z]{2}")
+
+
+def parse_job_url(url: str) -> tuple[str, str, str]:
+    """(ats, slug, posting id) of a posting on a supported board. For Workday the posting id is the
+    posting's path. Every part is matched against a strict pattern, because it goes into an API address."""
+    try:
+        u = urllib.parse.urlsplit(str(url).strip())
+        host = (u.hostname or "").lower()
+    except ValueError:
+        u, host = None, ""
+    if not host or u.scheme not in ("http", "https"):
+        raise JobURLError("not a web link (it must start with https://)")
+    if host in ("linkedin.com", "lnkd.in") or host.endswith(".linkedin.com"):
+        raise JobURLError("LinkedIn links are not supported. Paste the link from the company's own careers page.")
+    parts = [urllib.parse.unquote(p) for p in u.path.split("/") if p]
+    query = urllib.parse.parse_qs(u.query)
+    slug = pid = ""
+    if host in ("boards.greenhouse.io", "job-boards.greenhouse.io"):
+        ats = "greenhouse"
+        if parts[:2] == ["embed", "job_app"]:
+            slug, pid = query.get("for", [""])[0], query.get("token", [""])[0]
+        elif len(parts) >= 3 and parts[1] == "jobs":
+            slug, pid = parts[0], parts[2]
+    elif host == "jobs.lever.co":
+        ats, (slug, pid) = "lever", (parts + ["", ""])[:2]
+    elif host == "jobs.ashbyhq.com":
+        ats, (slug, pid) = "ashby", (parts + ["", ""])[:2]
+    elif host == "jobs.smartrecruiters.com":
+        ats, (slug, pid) = "smartrecruiters", (parts + ["", ""])[:2]
+        pid = pid.split("-", 1)[0]                      # <id>-<title-slug>
+    elif host == "apply.workable.com":
+        ats = "workable"
+        if len(parts) >= 3 and parts[1] == "j":
+            slug, pid = parts[0], parts[2]
+    elif m := _WORKDAY_HOST.fullmatch(host):
+        ats = "workday"
+        if parts and _LOCALE.fullmatch(parts[0]):
+            parts = parts[1:]
+        if "apply" in parts[3:]:
+            parts = parts[:parts.index("apply", 3)]
+        if len(parts) >= 3 and parts[1] == "job" and _SLUG.fullmatch(parts[0]) and not {".", ".."} & set(parts):
+            path = "/" + "/".join(urllib.parse.quote(p, safe="") for p in parts[1:])
+            return ats, f"{m[1]}|{m[2]}|{parts[0]}", path
+    else:
+        raise UnsupportedBoard(f"{host} is not a supported job board ({', '.join(sorted(FETCHERS))})")
+    if not (_SLUG.fullmatch(slug) and _ID.fullmatch(pid)):
+        raise JobURLError(f"this {ats} link doesn't point to one job posting")
+    return ats, slug, pid
+
+
+def _one_posting(ats: str, slug: str, pid: str, s: Settings) -> tuple[dict | None, str]:
+    """The posting (None if the board no longer lists it), and the company's name if the board states it."""
+    q = urllib.parse.quote(slug)
+    if ats == "workday":                                # the list is capped, so read the posting itself
+        tenant, wd, site = slug.split("|")
+        host, site = f"https://{tenant}.{wd}.myworkdayjobs.com", urllib.parse.quote(site)
+        d = get_json(f"{host}/wday/cxs/{tenant}/{site}{pid}").get("jobPostingInfo") or {}
+        if not d.get("title"):
+            return None, ""
+        loc = "; ".join(x for x in [d.get("location"), *(d.get("additionalLocations") or [])] if x)
+        # hiringOrganization is a legal entity (often with a number), not the name people use.
+        return {"id": _workday_id(pid), "title": d["title"], "location": loc,
+                "remote": "remote" in (d.get("remoteType") or loc).lower(),
+                "url": f"{host}/{site}{pid}", "apply_url": f"{host}/{site}{pid}/apply",
+                "posted": d.get("postedOn", ""), "department": "", "commitment": d.get("timeType", ""),
+                "description": html_to_text(d.get("jobDescription", ""))}, ""
+    if ats == "smartrecruiters":                        # listing every country's postings can take many pages
+        base = f"https://api.smartrecruiters.com/v1/companies/{q}/postings"
+        d = get_json(f"{base}/{pid}")
+        return _smartrecruiters_job(d, slug, base, s), (d.get("company") or {}).get("name") or ""
+    job = next((j for j in FETCHERS[ats](slug, s) if str(j["id"]).lower() == pid.lower()), None)
+    name = ""
+    if job and ats == "greenhouse":
+        name = get_json(f"https://boards-api.greenhouse.io/v1/boards/{q}").get("name") or ""
+    elif job and ats == "workable":
+        name = get_json(f"https://apply.workable.com/api/v1/widget/accounts/{q}").get("name") or ""
+    return job, name
+
+
+def _tracked(job_id: str) -> str | None:
+    return next((i for i in tracker.tracked_ids() if i.lower() == job_id.lower()), None)
+
+
+def add_by_url(url: str, company: str | None = None) -> tuple[str, bool]:
+    """Track one posting by its link, skipping the title and location filters. Returns (job_id, added);
+    a posting that is already tracked keeps its job_id. Only the known board APIs are called, never the
+    pasted address. The company's name comes from targets.yaml, else the board, else `company`."""
+    ats, slug, pid = parse_job_url(url)
+    cfg = config.targets(required=False)
+    known = next((c for c in cfg.get("companies") or [] if c.get("name") and c.get("ats") == ats
+                  and str(c.get("slug", "")).lower() == slug.lower()), None)
+    if known:
+        slug = known["slug"]                            # same spelling, so the same job_id as fetch_jobs
+    old = _tracked(_job_id(slug, _workday_id(pid) if ats == "workday" else pid))
+    if old:
+        return old, False
+    try:
+        job, board_name = _one_posting(ats, slug, pid, Settings(cfg))
+    except urllib.error.HTTPError as e:
+        if e.code not in (404, 410):
+            raise JobURLError(f"the {ats} board answered with an error ({e})") from e
+        job, board_name = None, ""
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise JobURLError(f"couldn't read the posting from {ats} ({e})") from e
+    if job is None:
+        raise JobURLError(f"the {ats} board doesn't list this posting. It is probably closed.")
+    name = " ".join(str((known or {}).get("name") or board_name or company or "").split())
+    if not name:
+        raise CompanyNameNeeded(f"{ats} doesn't state the company's name for {job['title']!r} (board {slug!r}). "
+                                "Ask the user for it, then add the job again with the company given.")
+    job_id = _job_id(slug, job["id"])
+    row = _save(job_id, {"name": name, "ats": ats, "slug": slug}, job)
+    return job_id, bool(tracker.append_new([row]))
+
+
 # ---------------------------------------------------------------- main entry
 def run(company: str | None = None, limit: int = 0, dry_run: bool = False) -> str:
     cfg = config.targets()
@@ -427,7 +588,6 @@ def run(company: str | None = None, limit: int = 0, dry_run: bool = False) -> st
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(one, companies))
 
-    today = date.today().isoformat()
     new_rows, summary, dry = [], [], []
     for c, jobs, err in results:
         if err:
@@ -436,7 +596,7 @@ def run(company: str | None = None, limit: int = 0, dry_run: bool = False) -> st
         matched = [j for j in jobs if keep(j)]
         fresh = []
         for j in matched:
-            job_id = f"{safe_id(c['slug'])}__{safe_id(j['id'])}"
+            job_id = _job_id(c["slug"], j["id"])
             if job_id in seen:
                 continue
             fresh.append((job_id, j))
@@ -447,20 +607,8 @@ def run(company: str | None = None, limit: int = 0, dry_run: bool = False) -> st
             if dry_run:
                 dry.append(f"[dry-run] {job_id}  |  {j['title']}  |  {j['location']}")
                 continue
-            if "description" not in j:
-                try:
-                    j["description"] = DETAILS[c["ats"]](j)
-                except Exception as e:
-                    j["description"] = f"(description fetch failed: {e}; open the URL)"
-            j.pop("_detail", None)
-            write_job(job_id, c, j)
+            new_rows.append(_save(job_id, c, j))
             seen.add(job_id)
-            new_rows.append({
-                "job_id": job_id, "company": c["name"], "title": j["title"],
-                "location": j["location"] + (" (remote)" if j["remote"] else ""),
-                "url": j["url"], "ats": c["ats"], "found_date": today,
-                "verdict": "", "fit_score": "", "status": "found", "notes": "",
-            })
 
     added = tracker.append_new(new_rows) if new_rows else []
     out = dry + summary

@@ -189,7 +189,7 @@ def problems(policy: dict, row: dict | None, job_id: str, entries: list[list[str
     hold = policy.get("hold") or {}
     if job_id in (hold.get("job_ids") or []):
         out.append(f"job {job_id} is in apply_policy.hold.job_ids")
-    if row["company"] in (hold.get("companies") or []):
+    if _company_key(row["company"]) in {_company_key(c) for c in hold.get("companies") or []}:
         out.append(f"company {row['company']} is in apply_policy.hold.companies")
     days = cooldown_days(policy)
     if days:
