@@ -6,7 +6,7 @@ import shlex
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
 from . import doctor as doctor_mod
-from . import fetch, gate, queue, resume, tracker, workspace
+from . import dashboard, fetch, gate, queue, resume, tracker, workspace
 from .config import ConfigError
 
 mcp = MCPServer("job-pilot")
@@ -250,7 +250,18 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
         return _err(e)
 
 
-# ---------------------------------------------------------------- the dashboard's queue
+# ---------------------------------------------------------------- the dashboard and its queue
+@tool
+def open_dashboard() -> str:
+    """Start the local dashboard (jobs, apply queue, applications, open questions, token use) and return its
+    link. It runs on this computer only, inside this server, and stops when Claude Code closes. Calling it
+    again returns the same link. Give the user the whole link: the part after # is its key."""
+    try:
+        return f"Dashboard: {dashboard.start()}"
+    except OSError as e:
+        return _err(e)
+
+
 @tool
 def queue_next() -> str:
     """Take the next job the user queued on the dashboard. Returns this session's unfinished entry first.

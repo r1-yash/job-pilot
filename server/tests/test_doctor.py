@@ -6,7 +6,7 @@ from job_pilot import doctor, server, workspace
 
 ALL_TOOLS = {"doctor", "init_workspace", "fetch_jobs", "tracker_list", "tracker_set", "tracker_summary",
              "build_resume", "stage_upload", "submit_check", "submit_next", "submit_log", "extract_resume_text",
-             "add_job", "queue_next", "queue_update"}
+             "add_job", "open_dashboard", "queue_next", "queue_update"}
 
 
 def test_all_tools_registered_with_docs():

@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job applications</title>
+<meta name="description" content="Your job applications, the apply queue and what needs you next.">
+<style nonce="__NONCE__">
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-2xl: 1.728rem;
+  --dur-micro: 120ms; --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --color-paper: oklch(97% 0.006 55); --color-paper-2: oklch(94.5% 0.007 55); --color-paper-3: oklch(91.5% 0.009 55);
+  --color-ink: oklch(21% 0.012 38); --color-ink-2: oklch(33% 0.013 40); --color-muted: oklch(47% 0.013 45);
+  --color-rule: oklch(87% 0.009 55); --color-rule-2: oklch(81% 0.011 55); --color-sheet: oklch(98.8% 0.0045 80);
+  --color-accent: oklch(54% 0.165 29); --color-accent-ink: oklch(98.8% 0.0045 80); --color-accent-wash: oklch(96.6% 0.012 40); --color-focus: oklch(54% 0.17 30);
+  --color-error: oklch(48% 0.18 27); --color-on-ink: oklch(97% 0.006 55);
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-card: 8px; --radius-input: 6px;
+  --z-base: 1; --z-sticky: 200;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.5; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: var(--color-ink); color: var(--color-on-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; min-width: 0; text-wrap: balance; }
+h2 { font-size: var(--text-lg); }
+h3 { font-size: var(--text-md); }
+a { color: inherit; text-decoration-color: var(--color-rule-2); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+button, input, select { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.quiet { color: var(--color-muted); }
+.small { font-size: var(--text-sm); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 var(--space-md); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background: var(--color-sheet); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-ink); }
+.btn.plain { border-color: transparent; background: transparent; padding: 0 var(--space-xs); color: var(--color-ink-2); text-decoration: underline; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.2em; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: var(--color-paper-3); }
+  .btn.primary:hover:not(:disabled) { background: var(--color-ink-2); }
+  .field:hover:not(:disabled) { background-color: var(--color-paper-2); }
+  tbody tr:hover { background: var(--color-paper-2); }
+  .tabs button:hover { color: var(--color-ink); }
+  a:hover { text-decoration-color: var(--color-ink); }
+}
+.field { width: 100%; min-width: 0; height: 36px; padding: 0 var(--space-sm); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background-color: var(--color-sheet); font-size: var(--text-sm); outline: 2px solid transparent; outline-offset: -2px; }
+.field:focus-visible { outline-color: var(--color-focus); outline-offset: -2px; }
+.field::placeholder { color: var(--color-muted); opacity: 1; }
+.field[aria-invalid="true"] { border-color: var(--color-error); }
+label, .label { display: block; margin-bottom: var(--space-2xs); font-size: var(--text-sm); font-weight: 500; }
+.help { min-height: 1lh; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
+.help.bad { color: var(--color-error); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+.ask { display: flex; gap: var(--space-xs); }
+.ask .field { flex: 1; }
+
+/* shell */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); max-width: 1440px; margin-inline: auto; padding: var(--space-md) var(--space-xl); }
+.bar h1 { font-size: var(--text-md); margin-right: auto; }
+.bar p { font-size: var(--text-sm); color: var(--color-muted); }
+.bar b { color: var(--color-ink); font-weight: 500; }
+.notice { background: var(--color-accent); color: var(--color-accent-ink); }
+.notice.off { background: var(--color-ink); color: var(--color-on-ink); }
+.notice p { max-width: 1440px; margin-inline: auto; padding: var(--space-sm) var(--space-xl); font-weight: 500; }
+.shell { display: grid; grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); gap: var(--space-xl); align-items: start; max-width: 1440px; margin-inline: auto; padding: var(--space-xs) var(--space-xl) var(--space-xl); }
+
+/* the queue */
+.queue { position: sticky; top: var(--space-md); max-height: calc(100dvh - 2 * var(--space-md)); overflow-y: auto; scrollbar-width: thin; background: var(--color-sheet); border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); }
+.add { padding: var(--space-md); }
+.group > h2 { display: flex; justify-content: space-between; padding: var(--space-sm) var(--space-md) var(--space-xs); border-top: 1px solid var(--color-rule); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; }
+.group.yours { background: var(--color-accent-wash); }
+.group.yours > h2 { color: var(--color-accent); border-top-color: var(--color-accent); }
+.item { padding: var(--space-xs) var(--space-md) var(--space-md); }
+.item + .item { border-top: 1px solid var(--color-rule); padding-top: var(--space-sm); }
+.item .msg { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); overflow-wrap: anywhere; }
+.item form { margin-top: var(--space-sm); }
+.item .row { margin-top: var(--space-sm); }
+.item .row > .plain:first-child { margin-left: calc(-1 * var(--space-xs)); }
+.item .help:empty { display: none; }
+.item .company { font-size: var(--text-sm); color: var(--color-muted); overflow-wrap: anywhere; }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2xs); margin-top: var(--space-sm); font-size: var(--text-xs); color: var(--color-muted); }
+.steps li { padding-top: var(--space-2xs); border-top: 3px solid var(--color-rule-2); }
+.steps .done { border-top-color: var(--color-ink); color: var(--color-ink-2); }
+.steps .now { border-top-color: var(--color-muted); color: var(--color-ink); font-weight: 600; }
+.steps .now::after { content: "…"; }
+.upnext { display: flex; justify-content: space-between; gap: var(--space-xs); align-items: center; padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-md); }
+.upnext p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
+.blank { padding: var(--space-sm) var(--space-md) var(--space-lg); border-top: 1px solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+
+/* the records */
+.tabs { display: flex; gap: var(--space-lg); overflow-x: auto; border-bottom: 1px solid var(--color-rule-2); scrollbar-width: none; }
+.tabs button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; font-size: var(--text-md); font-weight: 500; color: var(--color-muted); white-space: nowrap; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-ink); }
+.tabs button:focus-visible { outline-offset: -2px; }
+.tabs .num { font-weight: 400; font-size: var(--text-sm); margin-left: var(--space-2xs); }
+.panel { padding-top: var(--space-md); }
+.stats { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); margin-bottom: var(--space-md); }
+.stats div { display: flex; align-items: baseline; gap: var(--space-xs); }
+.stats dt { order: 2; font-size: var(--text-sm); color: var(--color-muted); }
+.stats dd { font-variant-numeric: tabular-nums; font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.filters { display: grid; grid-template-columns: minmax(10rem, 1fr) 10rem 10rem; gap: var(--space-sm); margin-bottom: var(--space-sm); }
+table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+th { padding: var(--space-xs) var(--space-sm); border-bottom: 1px solid var(--color-rule-2); text-align: left; font-weight: 500; color: var(--color-muted); white-space: nowrap; }
+td { padding: var(--space-sm); border-bottom: 1px solid var(--color-rule); vertical-align: top; overflow-wrap: anywhere; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+th.r, td.r { text-align: right; }
+th button { min-height: 32px; padding: 0; border: 0; background: none; font-weight: 500; cursor: pointer; color: inherit; }
+th[aria-sort] button { color: var(--color-ink); }
+th[aria-sort="ascending"] button::after { content: " ↑"; }
+th[aria-sort="descending"] button::after { content: " ↓"; }
+td .name { font-weight: 600; }
+td.fit { font-size: var(--text-md); font-weight: 600; }
+td.why { color: var(--color-ink-2); min-width: 12rem; }
+td .btn { min-height: 32px; margin-block: calc(-1 * var(--space-2xs)); }
+td .field { height: 32px; margin-block: calc(-1 * var(--space-2xs)); }
+.nowrap { white-space: nowrap; }
+.empty { padding: var(--space-xl) 0; max-width: 46ch; }
+.empty p { margin-top: var(--space-xs); color: var(--color-ink-2); }
+.more { margin-top: var(--space-md); }
+details { margin-bottom: var(--space-md); }
+summary { display: inline-flex; align-items: center; min-height: 36px; font-size: var(--text-sm); font-weight: 500; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.2em; }
+td details { margin: 0; }
+td summary { min-height: 24px; font-weight: 400; color: var(--color-muted); }
+.outside { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: var(--space-sm); align-items: end; padding-top: var(--space-xs); }
+.answers { max-width: 46rem; }
+.answers form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-md); align-items: start; padding: var(--space-md) 0; border-bottom: 1px solid var(--color-rule); }
+.answers label { margin: 0; padding-top: var(--space-xs); }
+.answers .help:empty { display: none; }
+.tally { table-layout: fixed; }
+.tally th:first-child { width: 46%; }
+.chart { width: 100%; height: auto; margin: var(--space-xs) 0 var(--space-lg); }
+.chart rect { fill: var(--color-ink-2); }
+.chart line { stroke: var(--color-rule); }
+.chart text { fill: var(--color-muted); font-size: 12px; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+.panel h2 + p { margin: var(--space-2xs) 0 var(--space-sm); max-width: 70ch; }
+.panel table + h2 { margin-top: var(--space-xl); }
+.bone { height: 14px; border-radius: var(--radius-input); background: var(--color-paper-3); margin: var(--space-md) 0; }
+.bone:nth-child(even) { max-width: 72%; }
+
+@media (max-width: 75rem) { .why, th.why { display: none; } }
+@media (max-width: 60rem) {
+  .bar, .notice p { padding-inline: var(--space-md); }
+  .shell { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding-inline: var(--space-md); }
+  .queue { position: static; max-height: none; }
+  .btn, .field, td .btn, td .field, summary { min-height: 44px; height: auto; }
+  .field { font-size: var(--text-md); }
+}
+@media (max-width: 40rem) {
+  .filters { grid-template-columns: 1fr 1fr; }
+  .filters > :first-child { grid-column: 1 / -1; }
+  .outside, .answers form { grid-template-columns: minmax(0, 1fr); }
+  .answers form { gap: var(--space-2xs); }
+  .cards thead { display: none; }
+  .cards, .cards tbody { display: block; }
+  .cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-md); padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); }
+  .cards td { display: block; padding: 0; border: 0; }
+  .cards td.wide { grid-column: 1 / -1; }
+  .cards td.do { grid-column: 1 / -1; text-align: left; }
+  .cards td.do:empty { display: none; }
+  .cards td .btn, .cards td .field { margin-block: 0; }
+  .stats { gap: var(--space-2xs) var(--space-lg); }
+}
+@media (pointer: coarse) { .btn, .field { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
+</style>
+</head>
+<body>
+<div id="notice" class="notice" role="status" hidden><p></p></div>
+<header class="bar">
+  <h1>job-pilot</h1>
+  <p id="session"></p>
+  <p id="auto"></p>
+</header>
+<main class="shell">
+  <section class="queue" aria-label="Apply queue">
+    <form id="add" class="add" novalidate>
+      <label for="link">Link to a job</label>
+      <div class="ask">
+        <input id="link" name="link" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://jobs.lever.co/…" aria-describedby="link-help">
+        <button class="btn primary" type="submit">Apply to this</button>
+      </div>
+      <p id="link-help" class="help" aria-live="polite"></p>
+    </form>
+    <div id="queue"></div>
+  </section>
+  <section aria-label="Your records">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="panel" role="tabpanel" id="panel" tabindex="-1">
+      <div class="bone"></div><div class="bone"></div><div class="bone"></div><div class="bone"></div><div class="bone"></div><div class="bone"></div>
+    </div>
+  </section>
+</main>
+<noscript><p class="blank">This page needs JavaScript to read your job data.</p></noscript>
+<script nonce="__NONCE__">
+"use strict";
+// Text from job boards reaches the page only through textContent, and links only through safeUrl.
+const $ = (s, r = document) => r.querySelector(s);
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k === "class") n.className = v;
+    else if (k in n && !k.startsWith("aria") && k !== "list") n[k] = v;
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  n.append(...kids.flat().filter(k => k != null && k !== false).map(k => k instanceof Node ? k : String(k)));
+  return n;
+}
+function safeUrl(u) {
+  try { const p = new URL(u); return p.protocol === "https:" || p.protocol === "http:" ? p.href : null; } catch { return null; }
+}
+function link(text, url, cls) {
+  const href = safeUrl(url);
+  return href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", class: cls }, text) : el("span", { class: cls }, text);
+}
+const fmt = n => Number(n || 0).toLocaleString("en");
+const compact = n => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n || 0);
+const day = d => { const x = new Date(d + "T12:00"); return isNaN(x) ? d : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: x.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); };
+const words = s => (s = String(s).replace(/_/g, " ")) && s[0].toUpperCase() + s.slice(1);
+
+// ---------------------------------------------------------------- server
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get("token")) {
+  sessionStorage.setItem("token", hash.get("token"));
+  history.replaceState(null, "", location.pathname + location.search);   // keep it out of the address bar
+}
+async function call(path, body) {
+  const r = await fetch("/api/" + path, {
+    method: body ? "POST" : "GET", cache: "no-store",
+    headers: { "X-Token": sessionStorage.getItem("token") || "", ...(body && { "Content-Type": "application/json" }) },
+    body: body && JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || "That didn’t work. Try again."), { status: r.status });
+  return data;
+}
+
+// ---------------------------------------------------------------- view state, kept in the address
+const params = new URLSearchParams(location.search);
+const view = { tab: params.get("tab") || "jobs", q: params.get("q") || "", rating: params.get("rating") || "", status: params.get("status") || "", sort: params.get("sort") || "-fit" };
+let shown = 60;
+function remember() {
+  const p = new URLSearchParams(location.search);
+  for (const [k, v] of Object.entries(view)) v ? p.set(k, v) : p.delete(k);
+  history.replaceState(null, "", "?" + p);
+}
+
+let S = null;
+const drawn = {};
+// Redraw a region only when its data changed, and never while the user is typing in it.
+function draw(node, key, data, make) {
+  const sig = JSON.stringify(data);
+  if (drawn[key] === sig) return;
+  const busy = [...node.querySelectorAll("input, select")].some(i => i.dataset.keep == null && (i === document.activeElement || (i.type !== "select-one" && i.value !== i.defaultValue)));
+  if (busy && drawn[key] != null) return;
+  const open = [...node.querySelectorAll("details[open]")].map(d => d.dataset.id);
+  const at = document.activeElement && node.contains(document.activeElement) ? document.activeElement.id : "";
+  node.replaceChildren(...make().filter(Boolean));
+  for (const id of open) { const d = node.querySelector(`details[data-id="${CSS.escape(id || "")}"]`); if (d) d.open = true; }
+  if (at) document.getElementById(at)?.focus();
+  drawn[key] = sig;
+}
+async function act(button, path, body, say) {
+  if (button) button.disabled = true;
+  try {
+    await call(path, body);
+    say?.("");
+    document.activeElement?.blur();
+    await refresh();
+    return true;
+  } catch (e) {
+    if (say) say(e.message); else notice(e.message, true);
+    return false;
+  } finally { if (button) button.disabled = false; }
+}
+
+// ---------------------------------------------------------------- top
+let problem = "";
+function notice(text, off) { problem = text; const n = $("#notice"); n.hidden = !text; n.className = "notice" + (off ? " off" : ""); $("p", n).textContent = text; if (off && S) setTimeout(() => { problem = ""; top_(); }, 6000); }
+function top_() {
+  const p = S.permission, waiting = mine().length;
+  if (!problem) { const n = $("#notice"); n.hidden = !p; n.className = "notice"; if (p) $("p", n).textContent = p.text; }
+  $("#session").replaceChildren(S.queue.worker_alive ? "Claude is working this queue" : "No Claude session is working this queue");
+  $("#auto").replaceChildren("Auto-submit is ", el("b", {}, S.auto_submit ? "on" : "off"), S.auto_submit ? "" : ", you click submit");
+  document.title = p ? "Terminal is waiting for you" : waiting ? `(${waiting}) Job applications` : "Job applications";
+}
+
+// ---------------------------------------------------------------- queue
+const yours = e => e.orphaned || ["needs_you", "filled", "failed"].includes(e.state);
+const mine = () => S.queue.entries.filter(yours);
+const STEPS = ["Added", "Rated", "Resume", "Form", "Sent"];
+const REACHED = { found: 1, triaged: 2, skipped: 2, prepared: 3, filled: 4, submitted: 5 };
+function headline(e) {
+  let host = e.url; try { host = new URL(e.url).hostname; } catch {}
+  return [el("h3", {}, link(e.title || host, e.url)), el("p", { class: "company" }, e.company || (e.title ? "" : "Not read yet"))];
+}
+function says(e) {
+  if (e.actions.includes("not_sent")) return "Claude had reached the submit button. Check your email or the form: was this application sent?";
+  if (e.state === "filled") return "The form is filled in and waiting in its browser tab. Check it and submit, then confirm here.";
+  if (e.orphaned) return "The Claude session working on this was closed.";
+  return "";
+}
+const ACTION = {
+  sent: e => [e.actions.includes("not_sent") ? "Yes, it was sent" : "I submitted it", "sent", { sent: true }],
+  not_sent: () => ["No, try again", "sent", { sent: false }],
+  retry: e => [e.state === "needs_you" ? "Done, carry on" : "Try again", "retry", {}],
+  prepare_anyway: () => ["Prepare it anyway", "retry", { prepare_anyway: true }],
+};
+function removeButton(e) {
+  let sure = false;
+  const b = el("button", { type: "button", class: "btn plain", "aria-label": `Remove ${e.title || "this link"} from the queue`, onclick: () => {
+    if (sure) return act(b, "remove", { id: e.id });
+    sure = true; b.textContent = "Really remove?"; b.removeAttribute("aria-label");
+    setTimeout(() => { sure = false; b.textContent = "Remove"; }, 4000);
+  } }, "Remove");
+  return b;
+}
+function actions(e) {
+  return el("div", { class: "row" }, e.actions.filter(a => ACTION[a]).map((a, i) => {
+    const [text, path, body] = ACTION[a](e);
+    const b = el("button", { type: "button", class: "btn", onclick: () => act(b, path, { id: e.id, ...body }) }, text);
+    return b;
+  }), e.actions.includes("remove") && removeButton(e));
+}
+function answerForm(key, text, kind, entry) {
+  const id = `${entry || "a"}-${key}`.replace(/[^\w-]/g, "-");
+  const help = el("p", { class: "help", id: id + "-h", "aria-live": "polite" });
+  const input = kind === "yes_no"
+    ? el("select", { class: "field", id, name: key }, el("option", { value: "" }, "Choose"), el("option", { value: "yes" }, "Yes"), el("option", { value: "no" }, "No"))
+    : el("input", { class: "field", id, name: key, type: "text", autocomplete: "off", inputMode: kind === "number" ? "decimal" : "text", "aria-describedby": id + "-h" });
+  const b = el("button", { class: "btn", type: "submit" }, "Save");
+  const bad = m => { help.textContent = m; help.className = "help" + (m ? " bad" : ""); input.setAttribute("aria-invalid", String(!!m)); if (m) input.focus(); };
+  return el("form", { novalidate: true, onsubmit: async ev => {
+    ev.preventDefault();
+    if (!input.value.trim()) return bad("Type an answer first.");
+    const value = input.value; input.defaultValue = value;
+    if (!await act(b, "answer", { key, value, entry }, bad)) input.defaultValue = "";
+  } }, el("label", { htmlFor: id }, text), el("div", {}, el("div", { class: "ask" }, input, b), help));
+}
+function item(e) {
+  const first = says(e), kinds = Object.fromEntries(S.questions.map(q => [q.key, q.kind]));
+  return el("li", { class: "item" }, headline(e), first && el("p", { class: "msg" }, first), e.message && el("p", { class: "msg" }, e.message),
+    Object.entries(e.questions).map(([k, t]) => answerForm(k, t, kinds[k], e.id)), actions(e));
+}
+function working(e) {
+  const status = S.jobs.find(j => j.job_id === e.job_id)?.status, at = e.state === "submitting" ? 4 : REACHED[status] || 0;
+  return el("li", { class: "item" }, headline(e),
+    el("ol", { class: "steps", "aria-label": "Progress" }, STEPS.map((s, i) => el("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, s))),
+    S.permission && el("p", { class: "msg" }, "Needs permission: answer in the terminal."),
+    e.message && el("p", { class: "msg" }, e.message));
+}
+function queue() {
+  const E = S.queue.entries, m = mine(), w = E.filter(e => !yours(e) && ["working", "submitting"].includes(e.state)), q = E.filter(e => e.state === "queued"), d = E.filter(e => e.state === "submitted").reverse();
+  const group = (name, list, make, cls = "") => list.length > 0 && el("section", { class: "group " + cls }, el("h2", {}, name, el("span", { class: "num" }, list.length)), el("ul", {}, list.map(make)));
+  const line = e => el("li", { class: "upnext" }, el("p", {}, link(e.title || e.url, e.url), e.company && el("span", { class: "quiet" }, " at " + e.company)), removeButton(e));
+  return [group("Needs you", m, item, "yours"), group("Working on it", w, working), group("Up next", q, line), group("Sent", d.slice(0, 5), line),
+    !E.length && el("p", { class: "blank" }, "Nothing queued. Paste a link above, or choose Apply beside a job."),
+    q.length > 0 && !S.queue.worker_alive && el("p", { class: "blank" }, "These start once you run /job-pilot:job-search dashboard in Claude Code.")];
+}
+
+// ---------------------------------------------------------------- records
+const RATING = { apply: "Apply", stretch: "Stretch", skip: "Skip", "": "Not rated" };
+const STATUS = { found: "New", triaged: "Rated", prepared: "Resume ready", filled: "Form filled", submitted: "Applied", skipped: "Skipped", rejected: "Rejected", interview: "Interview", offer: "Offer" };
+const APPLIED = ["submitted", "interview", "rejected", "offer"];
+function pick(id, label, value, options, onchange) {
+  return el("div", {}, el("label", { htmlFor: id, class: "visually-hidden" }, label), el("select", { id, class: "field", "data-keep": true, onchange: ev => onchange(ev.target.value) }, options.map(([v, t]) => el("option", { value: v, selected: v === value }, t))));
+}
+function jobRows() {
+  const q = view.q.trim().toLowerCase(), desc = view.sort[0] === "-", by = view.sort.replace("-", "");
+  const val = { fit: j => j.fit_score === "" ? -1 : +j.fit_score, role: j => (j.company + j.title).toLowerCase(), found: j => j.found_date, rating: j => ["apply", "stretch", "skip", ""].indexOf(j.verdict), status: j => Object.keys(STATUS).indexOf(j.status) }[by] || (j => j.company);
+  return S.jobs.filter(j => (!q || `${j.company} ${j.title} ${j.location}`.toLowerCase().includes(q)) && (!view.rating || (j.verdict || "none") === view.rating) && (!view.status || j.status === view.status))
+    .sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); });
+}
+function setView(k, v) { view[k] = v; shown = 60; remember(); panel(true); }
+function head(cols) {
+  return el("thead", {}, el("tr", {}, cols.map(([text, key, cls, first]) => {
+    const on = key && view.sort.replace("-", "") === key, desc = view.sort[0] === "-";
+    return el("th", { scope: "col", class: cls, "aria-sort": on ? (desc ? "descending" : "ascending") : null },
+      key ? el("button", { type: "button", id: "sort-" + key, onclick: () => setView("sort", on ? (desc ? key : "-" + key) : (first || "") + key) }, text) : text);
+  })));
+}
+function jobsTable() {
+  const rows = jobRows(), open = new Map(S.queue.entries.filter(e => !["submitted", "failed"].includes(e.state)).map(e => [e.job_id, e]));
+  if (!rows.length) return [el("div", { class: "empty" }, el("h2", {}, "No jobs match"), el("p", {}, "Nothing in your list fits these filters."), el("button", { type: "button", class: "btn more", onclick: () => { Object.assign(view, { q: "", rating: "", status: "" }); $("#q").value = ""; setView("q", ""); } }, "Clear the filters"))];
+  return [el("table", { class: "cards" }, head([["Role", "role"], ["Fit", "fit", "r", "-"], ["Rating", "rating"], ["Status", "status"], ["Why", "", "why"], ["", ""]]),
+    el("tbody", {}, rows.slice(0, shown).map(j => {
+      const b = el("button", { type: "button", class: "btn", "aria-label": `Apply to ${j.title} at ${j.company}`, onclick: () => act(b, "apply", { job_id: j.job_id }) }, "Apply");
+      return el("tr", {}, el("td", {}, link(j.title, j.url, "name"), el("div", { class: "quiet" }, [j.company, j.location].filter(Boolean).join(", "))),
+        el("td", { class: "fit r num", "aria-label": j.fit_score === "" ? "Not rated" : `Fit ${j.fit_score} of 100` }, j.fit_score), el("td", { class: "nowrap" }, RATING[j.verdict] ?? j.verdict), el("td", { class: "nowrap" }, STATUS[j.status] || j.status),
+        el("td", { class: "why wide" }, j.notes), el("td", { class: "r do nowrap" }, APPLIED.includes(j.status) ? null : open.has(j.job_id) ? el("span", { class: "quiet" }, "In the queue") : b));
+    }))),
+    rows.length > shown && el("button", { type: "button", class: "btn more", onclick: () => { shown += 100; panel(true); } }, `Show more (${fmt(rows.length - shown)} left)`)];
+}
+function jobs() {
+  if (!S.jobs.length) return [el("div", { class: "empty" }, el("h2", {}, "No jobs yet"), el("p", {}, "Paste a link on this page, or run /job-pilot:job-search find in Claude Code to fetch postings from the companies you watch."))];
+  const n = f => S.jobs.filter(f).length, c = [["found", n(() => 1)], ["rated", n(j => j.verdict)], ["applied", S.applications.length], ["interview", n(j => j.status === "interview")], ["offer", n(j => j.status === "offer")]];
+  return [el("dl", { class: "stats" }, c.map(([t, v]) => el("div", {}, el("dt", {}, v !== 1 && /^(interview|offer)$/.test(t) ? t + "s" : t), el("dd", { class: "num" }, fmt(v))))),
+    el("div", { class: "filters" },
+      el("div", {}, el("label", { htmlFor: "q", class: "visually-hidden" }, "Search jobs"), el("input", { id: "q", class: "field", type: "search", "data-keep": true, value: view.q, placeholder: "Company, role or place", autocomplete: "off", oninput: ev => { view.q = ev.target.value; shown = 60; remember(); $("#rows").replaceChildren(...jobsTable().filter(Boolean)); } })),
+      pick("f-rating", "Rating", view.rating, [["", "Any rating"], ["apply", "Apply"], ["stretch", "Stretch"], ["skip", "Skip"], ["none", "Not rated"]], v => setView("rating", v)),
+      pick("f-status", "Status", view.status, [["", "Any status"], ...Object.entries(STATUS)], v => setView("status", v))),
+    el("div", { id: "rows" }, jobsTable())];
+}
+function applications() {
+  const help = el("p", { class: "help", id: "out-h", "aria-live": "polite" });
+  const f = (id, label, type = "text", req = true) => el("div", {}, el("label", { htmlFor: id }, label), el("input", { id, name: id, class: "field", type, autocomplete: "off", "aria-required": String(req), "aria-describedby": "out-h" }));
+  const save = el("button", { type: "submit", class: "btn" }, "Add it");
+  const outside = el("details", { "data-id": "outside" }, el("summary", {}, "Add one you applied to yourself"),
+    el("form", { novalidate: true, onsubmit: async ev => {
+      ev.preventDefault();
+      const form = ev.target, v = id => form.elements[id].value.trim(), say = m => { help.textContent = m; help.className = "help" + (m ? " bad" : ""); };
+      for (const id of ["company", "role"]) form.elements[id].setAttribute("aria-invalid", String(!v(id)));
+      if (!v("company") || !v("role")) { say("Add the company and the role."); return form.elements[v("company") ? "role" : "company"].focus(); }
+      const body = { company: v("company"), title: v("role"), url: v("posting") };
+      form.reset();
+      if (!await act(save, "log", body, say)) for (const [k, x] of [["company", body.company], ["role", body.title], ["posting", body.url]]) form.elements[k].value = x;
+    } }, el("div", { class: "outside" }, f("company", "Company"), f("role", "Role"), f("posting", "Link (optional)", "url", false), save), help));
+  if (!S.applications.length) return [outside, el("div", { class: "empty" }, el("h2", {}, "No applications yet"), el("p", {}, "They appear here once one is submitted, with the date and what came of it."))];
+  return [outside, el("table", { class: "cards" }, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
+    const sel = el("select", { id: "o-" + a.job_id, class: "field", "aria-label": `Outcome at ${a.company}`, onchange: () => act(sel, "outcome", { job_id: a.job_id, status: sel.value }) },
+      [["submitted", "Waiting"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"]].map(([v, t]) => el("option", { value: v, selected: v === a.status }, t)));
+    const note = el("input", { id: "n-" + a.job_id, class: "field", type: "text", value: a.note, autocomplete: "off", "aria-label": `Note on ${a.company}`, onchange: () => { const v = note.value; note.defaultValue = v; act(null, "outcome", { job_id: a.job_id, note: v }); } });
+    note.setAttribute("value", a.note);
+    return el("tr", {}, el("td", {}, link(a.title, a.url, "name"), el("div", { class: "quiet" }, a.company),
+      a.history.length > 1 && el("details", { "data-id": a.job_id }, el("summary", {}, "History"), el("ul", { class: "quiet" }, a.history.map(h => el("li", {}, `${day(h.date)}: ${STATUS[h.status] || h.status}`))))),
+      el("td", { class: "nowrap num" }, day(a.date)), el("td", { class: "wide" }, sel), el("td", { class: "wide" }, note));
+  })))];
+}
+function answers() {
+  if (!S.questions.length) return [el("div", { class: "empty" }, el("h2", {}, "Nothing to answer"), el("p", {}, "When a form asks something your profile doesn’t say, the question shows up here."))];
+  return [el("h2", {}, "Answers your profile is missing"), el("p", { class: "quiet small" }, "Forms often ask these. Saved to facts.yaml on this computer, and never asked again. Leave any you would rather decide per job."),
+    el("div", { class: "answers" }, S.questions.map(q => answerForm(q.key, q.label, q.kind)))];
+}
+const fresh = t => t.input + t.output + t.cache_write;
+function chart(days) {
+  const NS = "http://www.w3.org/2000/svg", W = 900, H = 190, L = 48, B = 24, T = 8, max = Math.max(...days.map(fresh), 1);
+  const step = [1, 2, 2.5, 5, 10].map(m => m * 10 ** Math.floor(Math.log10(max / 3))).find(s => max / s <= 4) || max, top = Math.ceil(max / step) * step;
+  const s = (tag, a, text) => { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; return n; };
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": `New tokens per day, the most being ${compact(max)}` }), y = v => T + (H - T - B) * (1 - v / top), slot = (W - L) / days.length;
+  for (let v = 0; v <= top + 1e-6; v += step) svg.append(s("line", { x1: L, x2: W, y1: y(v), y2: y(v) }), s("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, compact(v)));
+  days.forEach((d, i) => {
+    const w = Math.min(24, slot - 4), r = s("rect", { x: L + slot * i + (slot - w) / 2, y: y(fresh(d)), width: w, height: Math.max(0, y(0) - y(fresh(d))), rx: 1 });
+    r.append(s("title", {}, `${day(d.date)}: ${fmt(fresh(d))} new tokens`)); svg.append(r);
+    if (i % Math.ceil(days.length / 7) === 0) svg.append(s("text", { x: L + slot * (i + 0.5), y: H - 6, "text-anchor": "middle" }, day(d.date)));
+  });
+  return svg;
+}
+function tokens() {
+  const t = S.tokens;
+  if (!t.available) return [el("div", { class: "empty" }, el("h2", {}, "Token use is not available"), el("p", {}, t.reason || "Claude Code’s session logs could not be read. Everything else on this page still works."))];
+  if (t.loading) return [el("p", { class: "quiet" }, "Reading Claude Code’s session logs…")];
+  if (!t.days.length) return [el("div", { class: "empty" }, el("h2", {}, "No token use yet"), el("p", {}, "It shows here after the first job-pilot run in Claude Code."))];
+  const table = (first, list, name) => el("table", { class: "tally" }, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, first), ["New", "Output", "Re-read"].map(h => el("th", { scope: "col", class: "r" }, h)))),
+    el("tbody", {}, list.map(x => el("tr", {}, el("td", {}, name(x)), [fresh(x), x.output, x.cache_read].map(v => el("td", { class: "r num", title: fmt(v) }, compact(v)))))));
+  return [el("h2", {}, "New tokens per day"), el("p", { class: "quiet small" }, "Only job-pilot work, and approximate. New counts input, output and cache writes. Re-read is earlier chat Claude goes over again, which costs far less; a separate session for this page keeps it low."),
+    chart(t.days.slice(-30)), table("Work", t.work, x => x.company ? [el("span", { class: "name" }, x.title), el("div", { class: "quiet" }, x.company)] : el("span", { class: "name" }, words(x.name))),
+    el("h2", {}, "By day"), el("p"), table("Day", [...t.days].reverse(), x => day(x.date))];
+}
+const TABS = { jobs: ["Jobs", jobs, () => S.jobs.length, () => [S.jobs, S.applications.length, S.queue.entries.map(e => [e.job_id, e.state])]],
+  applications: ["Applications", applications, () => S.applications.length, () => S.applications],
+  answers: ["Answers", answers, () => S.questions.length, () => S.questions],
+  tokens: ["Tokens", tokens, () => "", () => S.tokens] };
+if (!TABS[view.tab]) view.tab = "jobs";
+function tabs() {
+  const go = k => { view.tab = k; remember(); tabs(); panel(true); $("#tab-" + k).focus(); };
+  const keys = Object.keys(TABS);
+  $("#tabs").replaceChildren(...keys.map((k, i) => el("button", { type: "button", role: "tab", id: "tab-" + k, "aria-selected": String(k === view.tab), "aria-controls": "panel", tabIndex: k === view.tab ? 0 : -1, onclick: () => go(k),
+    onkeydown: ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (d) go(keys[(i + d + keys.length) % keys.length]); } }, TABS[k][0], el("span", { class: "num" }, fmtCount(TABS[k][2]())))));
+  $("#panel").setAttribute("aria-labelledby", "tab-" + view.tab);
+}
+const fmtCount = n => n === "" ? "" : fmt(n);
+function panel(force) { if (force) drawn.panel = null; const [, make, , data] = TABS[view.tab]; draw($("#panel"), "panel", [view.tab, data()], make); }
+
+// ---------------------------------------------------------------- loop
+let lost = false;
+async function refresh() {
+  try { S = await call("state"); } catch (e) {
+    lost = true;
+    notice(e.status === 403 ? "This link has expired. Run /job-pilot:job-search dashboard again for a new one." : e.status ? e.message : "Claude Code has closed, so this page stopped updating. Your data is safe. Run /job-pilot:job-search dashboard to reopen it.", false);
+    if (!S) $("#panel").replaceChildren(el("div", { class: "empty" }, el("h2", {}, "Can’t read your jobs"), el("p", {}, "See the message at the top of the page.")));
+    return;
+  }
+  if (lost) { lost = false; problem = ""; }
+  const counts = Object.values(TABS).map(t => t[2]());
+  top_();
+  draw($("#queue"), "queue", [S.queue, S.permission, S.questions, S.jobs.map(j => j.status)], queue);
+  if (drawn.tabs !== counts + view.tab && !$("#tabs").contains(document.activeElement)) { tabs(); drawn.tabs = counts + view.tab; }
+  panel();
+}
+$("#add").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const i = $("#link"), h = $("#link-help"), say = (m, bad) => { h.textContent = m; h.className = "help" + (bad ? " bad" : ""); i.setAttribute("aria-invalid", String(!!bad)); if (bad) i.focus(); };
+  if (!i.value.trim()) return say("Paste the link to a job posting first.", true);
+  if (await act(ev.submitter, "add", { url: i.value.trim() }, m => m && say(m, true))) { i.value = ""; say("Added to the queue."); setTimeout(() => say(""), 4000); }
+});
+(async function loop() { if (!document.hidden) await refresh(); setTimeout(loop, 3000); })();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import http.client
+import json
+import shutil
+
+import pytest
+import yaml
+
+from conftest import make_row
+from job_pilot import config, dashboard, gate, paths, queue, server, tracker, usage
+
+JOB = "examplecorp__1"
+
+
+@pytest.fixture
+def web(home, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "no-logs"))
+    shutil.copy(paths.TEMPLATES / "facts.example.yaml", home / "facts.yaml")
+    tracker.append_new([make_row(JOB, title="<img src=x onerror=alert(1)>"), make_row("examplecorp__2")])
+    monkeypatch.setattr(dashboard, "_running", None)
+    link = dashboard.start()
+    yield Client(link, home)
+    dashboard._running.shutdown()
+    dashboard._running.server_close()
+    for lock in queue._held.values():
+        lock.release()
+    queue._held.clear()
+
+
+class Client:
+    def __init__(self, link, home):
+        self.home, (self.base, self.token) = home, link.split("/#token=")
+        self.host = self.base.removeprefix("http://")
+
+    def ask(self, path, body=None, **headers):
+        h = {"Host": self.host, "X-Token": self.token, **({"Origin": self.base} if body is not None else {}), **headers}
+        c = http.client.HTTPConnection(self.host, timeout=20)
+        c.putrequest("POST" if body is not None else "GET", path, skip_host=True, skip_accept_encoding=True)
+        raw = json.dumps(body).encode() if body is not None else b""
+        for k, v in {**h, "Content-Length": str(len(raw))}.items():
+            if v is not None:
+                c.putheader(k, v)
+        c.endheaders(raw)
+        r = c.getresponse()
+        text = r.read().decode()
+        return r.status, (json.loads(text) if "json" in r.headers["Content-Type"] else text), r.headers
+
+    def do(self, action, **body):
+        return self.ask("/api/" + action, body)[:2]
+
+    def state(self):
+        code, data, _ = self.ask("/api/state")
+        assert code == 200, data
+        return data
+
+
+# ---------------------------------------------------------------- who may ask
+def test_listens_on_this_computer_only(web):
+    assert dashboard._running.server_address[0] == "127.0.0.1"
+    assert dashboard.start().endswith(web.token) and server.open_dashboard().endswith(web.token)   # one page, one link
+
+
+@pytest.mark.parametrize("headers", [
+    {"X-Token": None}, {"X-Token": "wrong"}, {"Host": "evil.example.com"}, {"Host": "localhost"},
+    {"Origin": "https://evil.example.com"}, {"Origin": "null"}])
+def test_strangers_are_refused(web, headers):
+    assert web.ask("/api/state", **headers)[0] == 403
+    assert web.ask("/api/apply", {"job_id": JOB}, **headers)[0] == 403
+    assert queue.view()["entries"] == []
+
+
+def test_changes_need_our_origin(web):
+    assert web.ask("/api/apply", {"job_id": JOB}, Origin=None)[0] == 403
+    assert web.ask("/api/state", Origin=None)[0] == 200
+
+
+def test_page_is_locked_down_and_holds_no_data(web):
+    code, page, h = web.ask("/", **{"X-Token": None})
+    assert code == 200 and "__NONCE__" not in page and web.token not in page and JOB not in page
+    nonce = h["Content-Security-Policy"].split("script-src 'nonce-")[1].split("'")[0]
+    assert page.count(f'nonce="{nonce}"') == 2 and "unsafe" not in h["Content-Security-Policy"]
+    assert "default-src 'none'" in h["Content-Security-Policy"] and h["Referrer-Policy"] == "no-referrer"
+    assert web.ask("/")[2]["Content-Security-Policy"] != h["Content-Security-Policy"]
+    for risky in ("innerHTML", "insertAdjacentHTML", "outerHTML", "document.write", "eval(", "https://fonts"):
+        assert risky not in page
+
+
+def test_bad_requests_get_an_answer(web):
+    assert web.ask("/api/nope", {})[0] == 404 and web.ask("/../facts.yaml")[0] == 404
+    assert web.ask("/api/apply", [1])[0] == 400 and web.do("apply")[0] == 400
+    assert web.ask("/api/add", {"url": "x" * 70000})[0] == 413
+    (web.home / "queue.json").write_text("{broken")
+    code, data = web.ask("/api/state")[:2]
+    assert code == 400 and "damaged" in data["error"]
+
+
+# ---------------------------------------------------------------- actions
+def test_queue_actions(web):
+    assert web.do("apply", job_id=JOB)[0] == 200
+    assert web.do("add", url="https://www.linkedin.com/jobs/1")[0] == 400
+    assert web.do("add", url="https://example.com/jobs/new")[0] == 200
+    assert "already in the queue" in web.do("add", url="https://example.com/jobs/new")[1]["error"]
+    i = queue.next_entry()["id"]
+    assert web.do("remove", id=i)[0] == 400                        # being worked on
+    queue.update(i, "filled")
+    assert web.do("sent", id=i)[0] == 400
+    assert web.do("sent", id=i, sent=True)[0] == 200
+    s = web.state()
+    assert s["applications"][0]["job_id"] == JOB and s["applications"][0]["date"] == gate.today()
+    other = next(e for e in s["queue"]["entries"] if e["id"] != i)
+    assert web.do("remove", id=other["id"])[0] == 200
+
+
+def test_answer_requeues_and_saves(web):
+    web.do("apply", job_id=JOB)
+    i = queue.next_entry()["id"]
+    queue.update(i, "needs_you", questions={"answers.notice_period": "Notice?", "company": "Which company?"})
+    assert web.do("answer", key="answers.notice_period", value="30 days", entry="wrong")[0] == 400
+    assert web.do("answer", key="answers.notice_period", value="30 days", entry=i)[0] == 200
+    assert web.do("answer", key="company", value="Example Corp", entry=i)[0] == 200
+    assert config.facts()["answers"]["notice_period"] == "30 days"
+    e = queue.next_entry()
+    assert e["id"] == i and e["company"] == "Example Corp"
+    assert "answers.notice_period" not in [q["key"] for q in web.state()["questions"]]
+    assert web.do("answer", key="company", value="x")[0] == 400   # not a fact, and not asked
+
+
+def test_policy_and_gate_inputs_cannot_be_changed(web):
+    before = config.policy()
+    assert web.do("answer", key="apply_policy.auto_submit", value="yes")[0] == 400
+    for status in ("prepared", "filled", "triaged"):
+        assert web.do("outcome", job_id=JOB, status=status)[0] == 400
+    assert web.do("outcome", job_id=JOB, status="submitted")[0] == 400           # no application yet
+    gate.submit_log(JOB)
+    tracker.update(JOB, {"status": "submitted"})
+    assert web.do("outcome", job_id=JOB, status="filled")[0] == 400
+    assert web.do("outcome", job_id=JOB, verdict="apply", fit_score="99", note="ok")[0] == 200
+    row = tracker.get_row(JOB)
+    assert (row["verdict"], row["fit_score"], row["notes"], row["status"]) == ("", "", "ok", "submitted")
+    assert config.policy() == before and web.state()["auto_submit"] is False
+
+
+def test_outcomes_keep_their_history(web):
+    assert web.do("log", company="Sample Labs", title="Engineer", url="javascript:alert(1)")[0] == 400
+    assert web.do("log", company="Sample\tLabs", title="Engineer", url="")[0] == 200
+    assert "already added" in web.do("log", company="Sample Labs", title="Engineer")[1]["error"]
+    i = web.state()["applications"][0]["job_id"]
+    web.do("outcome", job_id=i, status="interview")
+    web.do("outcome", job_id=i, status="rejected")
+    a = web.state()["applications"][0]
+    assert a["company"] == "Sample Labs"
+    assert [h["status"] for h in a["history"]] == ["submitted", "interview", "rejected"]
+
+
+def test_permission_notice(web):
+    (web.home / "permission.json").write_text(json.dumps(
+        {"session_id": "s", "tool": "mcp__plugin_job-pilot_pilotfish__browser_click", "at": "2026-01-01T00:00:00Z"}))
+    assert web.state()["permission"] is None                        # no session is working the queue
+    queue.next_entry()
+    assert web.state()["permission"]["text"] == \
+        "Claude is waiting in the terminal for your permission to click in the browser."
+
+
+def test_works_before_init(home, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "none"))
+    s = dashboard.state()
+    assert s["jobs"] == [] and s["questions"] == [] and s["auto_submit"] is False

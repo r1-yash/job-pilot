@@ -9,6 +9,9 @@ Layout of the data folder:
   tracker.csv        one row per job (edit only through the tracker tools)
   history.csv        one line per status change, with its date (written by the tracker)
   submissions.log    one line per submitted application
+  queue.json         the dashboard's apply queue (with queue.wake, queue.worker.lock, queue.session)
+  permission.json    there only while Claude Code waits for the user's permission in the terminal
+  usage.json         token totals per session, kept after Claude Code deletes its logs
   jobs/<job_id>/     jd.md, meta.json, triage.md, resume.tex, <Name>_Resume.pdf, answers.md
   resume/master.tex  the approved master resume (path configurable: facts.yaml resume_tex)
   upload/            the only folder the browser may upload from (PILOTFISH_UPLOAD_DIR)

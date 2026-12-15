@@ -78,7 +78,7 @@ def run() -> str:
 
     # ---- Python and dependencies
     ok.append(f"Python {platform.python_version()} ({sys.executable})")
-    for pkg in ("mcp", "pyyaml", "filelock", "python-docx"):
+    for pkg in ("mcp", "pyyaml", "filelock", "python-docx", "ruamel.yaml"):
         try:
             ok.append(f"{pkg} {md.version(pkg)}")
         except md.PackageNotFoundError:
