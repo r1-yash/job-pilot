@@ -10,6 +10,7 @@ A Claude Code plugin. It has four parts:
 - `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 16 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, stage_upload, submit_check, submit_next, submit_log, add_job, open_dashboard, queue_next and queue_update. It also serves the dashboard page (`dashboard.py`, `dashboard.html`).
 - `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and the pilotfish browser. Both are pointed at `${user_config.job_pilot_home}/upload`.
+- `THIRD_PARTY_NOTICES.md`: the license of BoardUI, whose look the dashboard adapts. Keep it while that styling is used.
 
 User data never lives in this repo. It is kept in the folder the user picks as `job_pilot_home` (default `~/job-pilot`).
 
@@ -73,16 +74,19 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - What the user types there (`ask`, replies) is passed on as a request that can't change `apply_policy` or lift a hard rule. `queue_next` says so.
   - Job files are read only for a job ID that is in the tracker.
   - Board text goes in through `textContent` only. No outside requests, so no web fonts or CDNs.
-  - Nothing in the server may write to stdout, which carries the MCP protocol.
+  - It stays one HTML file with no framework and no build step. Style goes in the nonce `<style>` block: the CSP blocks inline `style` attributes.
+  - Nothing in the server may write to stdout, which carries the MCP protocol. A program it starts (`_open_file`: the browser, a PDF viewer) gets no stdout either. Tests replace `_open_file`, so they never open anything.
   - The page writes to `facts.yaml` only under `answers:`, through `answers.save`.
 - **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent, or the page visibly refused it (`not_sent`). pilotfish has one tab and can't open another: `tab` marks the entry whose form is in it, and other jobs are `parked`.
 - **The hook** only observes: no output, always exit 0, and never the tool's input.
 - **`usage.py`** stores counts only, never chat text. Raise `VERSION` when the counting changes.
 - **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
 - **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help. Keep README setup to a few short steps. Don't put run statistics in the README.
-- **Commits:** small and staged by topic, messages in the imperative mood. Push straight to `main` (no pull requests), then check that CI passes on both Python versions.
+- **Commits:** small and staged by topic, messages in the imperative mood. Push straight to `main` (no pull requests), then check that CI passes on both Python versions. Installed copies update only when the version changes: `plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__` must match.
 
 ## Testing the plugin locally
+
+Look at every dashboard change in a real browser, with made-up data in a temporary `JOB_PILOT_HOME`: light, dark and phone width. The tests don't cover how it looks.
 
 ```
 /plugin marketplace add /path/to/job-pilot

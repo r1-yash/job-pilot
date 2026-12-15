@@ -46,17 +46,18 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - `submit_log(company=, title=, url=)` without a `job_id` records an application made outside job-pilot: a tracker row `manual__<company>__<title>` with `ats=manual`, `status=submitted`, plus a log line. The skill's `status` mode asks about replies and sets `rejected`, `interview` or `offer`.
 
 **Dashboard** (`dashboard.py`, `dashboard.html`, `queue.py`, `answers.py`, `permission.py`, `usage.py`, `hooks/`)
-- `open_dashboard` serves one page from a daemon thread in the MCP server, on 127.0.0.1 and a random port. The key travels in the URL fragment, then in a header.
+- `open_dashboard` serves one page from a daemon thread in the MCP server, on 127.0.0.1 and a random port. The key travels in the URL fragment, then in a header. The tool also opens the page in the default browser (`dashboard.show`), unless an open page asked for data in the last 10 seconds.
 - **Why the session works a queue:** the page never starts Claude. `queue_next` claims an entry; with none, the session waits on `queue.wake` with a background shell loop, which uses no tokens. `queue.wake` is removed only under the queue lock and only when nothing is queued, so an entry added just before the wait isn't missed.
 - **One worker:** the session's server process holds `queue.worker.lock` until it exits. Two sessions would overwrite each other's resume in `upload/`. The lock also shows which entries a closed session left behind.
-- **`clicked`:** set with state `submitting`, right before the click. From then on the page asks "was it sent?" and never offers a plain retry.
+- **`clicked`:** set with state `submitting`, right before the click. From then on the page asks "was it sent?" and never offers a plain retry. `not_sent` clears it, only when the page visibly refused the form.
 - **Company names:** `add_by_url` takes the name from `targets.yaml`, then the board, then the user. It never falls back to the slug, because the hold list and the cooldown match on the name. Both ignore case and spacing.
 - **`answers.save`:** ruamel.yaml keeps comments; the result is read back with PyYAML and must differ only in that answer. Text is quoted, so "no" stays text.
 - **History:** `tracker.update` and `append_new` add a line to `history.csv` when the status changes.
 - **Tokens:** Claude Code logs each message once per content block with the same usage (2,372 repeated IDs in a local check, none differing), so each ID counts once. Subagent logs carry the parent's `sessionId`. A message belongs to the queue entry being worked, else to the next job or step acted on in that turn. In two real sessions, about 70% of output tokens were job-pilot turns. A session forked from another repeats its earlier messages, so those count twice.
 - **Permission notice:** a `PermissionRequest` hook writes `permission.json`; `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `Stop` and `SessionEnd` remove it. `PostToolUse` on `queue_next` records which session works the queue.
 - **Tasks:** an entry's `kind` is job, find, triage, run or ask. `run` is turned into one entry per job by the server (`_expand`), and reaches the session only when too few good matches exist.
-- **One tab:** pilotfish's `browser_tabs` lists and switches tabs but can't open one. In the first live run a second form wiped the first. So a form waiting for the user holds the tab, and other jobs are prepared and `parked`.
+- **One tab:** pilotfish's `browser_tabs` lists and switches tabs but can't open one. In the first live run a second form wiped the first. So a form waiting for the user holds the tab, and other jobs are prepared and `parked`. A form known to need the user is parked too, and done last.
+- **`best_jobs`** (for `run` and the page's Best matches) asks `gate.problems` about everything but auto-submit, the cap and the status. It takes one job per company and leaves out jobs that failed for good.
 - **Design:** the look is adapted from BoardUI (MIT, `THIRD_PARTY_NOTICES.md`). Its React and Tailwind code isn't used, so the page stays one file with no build step. The grid of applications per day is our own, and counts the dates in the submissions log.
 
 **Setup**
@@ -78,7 +79,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
-- README: CI badge, status, a five-step setup, commands, data layout, guardrails, how memory works, auto-submit (with consent and code settings), why pilotfish, known limitations, developer notes. By the author's choice it holds no run statistics.
+- README: CI badge, status, a five-step setup, commands, the dashboard (with token counts and fewer interruptions), data layout, guardrails, how memory works, auto-submit (with consent and code settings), why pilotfish, known limitations, developer notes. By the author's choice it holds no run statistics.
 
 ## First live run (2026-12-14)
 
@@ -97,23 +98,36 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
   - 166 jobs were fetched in two passes (see the filter gap below), and 10 were triaged by hand: 2 apply, 8 skip.
   - One application was submitted on a Greenhouse board embedded in a company's own careers site. Auto-submit was on, the `submit_check` was OK, and the confirmation page appeared.
   - One application was filled on Ashby and handed to the user, because the form had attestation and consent items (see below).
-- **Findings** (1 and 2 fixed in the skill since; the rest still open):
+- **Findings** (1, 2, 5 and 6 are handled in the skill since, and 4 in part; 3, 7 and 8 are open):
   1. **Attestation and consent checkboxes.** Some forms require "I confirm the answers reflect my own experience and thinking", consent to AI note-taking in interviews, or a privacy acknowledgement. When Claude wrote the free text, Claude must not tick these. **Fixed:** hard rule 6 and `apply_policy.auto_consent` (default `false`). When it's off, every consent item is left for the user. When it's on, Claude ticks consents and acknowledgements and records them in `answers.md`. Either way, a statement that the answers are the user's own work is never ticked if Claude wrote any of them.
   2. **Email verification codes.** After submit, an embedded Greenhouse form asked for an 8-character code sent to the candidate's email. pilotfish handed the step to the user. **Fixed:** hard rule 6 names it next to CAPTCHA, login and account creation; apply step 5 and `run` wait for the user to enter the code, then confirm and log. With `apply_policy.auto_verify_code` (default `false`) and an email connector, Claude reads that one code message itself. This is not yet tested live.
   3. **The filters can't OR entry-level titles anywhere with any title at home or remote.** `make_filter` ANDs title and location, so the run used two fetches with a temporary `targets.yaml`. Suggested: `filters.entry_level_anywhere: [intern, new grad, ...]`, where a title matching one of these skips the location check.
-  4. **Titles without seniority flood triage.** Several large boards name mid-level roles without "senior": the first filter kept about 1,500 jobs, and tightening it still left about 1,100. Suggested: in `fetch`, drop a posting whose JD states `N+ years` with N > `max_years_required` before it reaches the tracker.
-  5. **One application per company.** One Ashby board allows a single new-grad application across all its locations. Triage should flag such limits, and `prepare` should look for other tracked roles at the same company first.
-  6. **Pay fields.** When a JD states a pay range, a required pay field should use that range, never a lower stored or delegated figure.
+  4. **Titles without seniority flood triage.** (The skill now screens large batches first; the code filter is still open.) Several large boards name mid-level roles without "senior": the first filter kept about 1,500 jobs, and tightening it still left about 1,100. Suggested: in `fetch`, drop a posting whose JD states `N+ years` with N > `max_years_required` before it reaches the tracker.
+  5. **One application per company.** (Now in the skill, apply step 3.) One Ashby board allows a single new-grad application across all its locations. Triage should flag such limits, and `prepare` should look for other tracked roles at the same company first.
+  6. **Pay fields.** (Now in the skill, apply step 4.) When a JD states a pay range, a required pay field should use that range, never a lower stored or delegated figure.
   7. **Workday HTTP 429.** One large Workday tenant rate-limited every fetch. `fetch.py` needs backoff and retry for Workday.
   8. **Board slugs.** 12 of 40 first-guess slugs were wrong. Several companies use an unexpected slug (a dotted one such as `name.ai`), another ATS than the guess (Workday, SmartRecruiters), or an unsupported one (Darwinbox, their own ATS). Checking the company's own careers page in the browser found the right board. `init` could do this lookup in the browser when `fetch_jobs dry_run` returns 404.
 
+## Second live run: the dashboard (2026-12-15)
+
+The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queue, the background wait, questions on the page and "I submitted it" worked. One application was sent, by the user from a filled form. What went wrong, and what 0.3.0 does about it (tested with made-up data, not yet live):
+
+| Problem | Change |
+|---|---|
+| The skill asked for a tab per form, which pilotfish can't do. One form wiped another. | The `tab` holder and `parked` |
+| `auto_consent` was missing from a profile made before it existed, so every consent item was left for the user | `open_dashboard` replies `ASK ONCE` for missing settings |
+| A required transcript came to light only after clicking submit, and the page then asked whether it was sent | List every field and file before filling; `not_sent` |
+| A failed job offered Try again, and came back twice | Only with `can_retry` |
+| The author's earlier private version needed less help | "Keep the user out of it" and the form tips in the skill |
+| The page looked plain and could only queue jobs | Rebuilt: tasks, requests, replies, job files, applications per day |
+
 ## Known gaps
 
-- **The dashboard is untested in a live Claude Code session.** The page, server and queue were tested in Chrome with made-up data, and the hook script with made-up input. Still to check with the plugin installed:
+- **The 0.3.0 dashboard is untested in a live Claude Code session** (see the second live run for 0.2.0). Still to check with the plugin installed:
   1. The terminal's permission prompt still appears normally with the hook active.
   2. The hook fires for pilotfish tools and inside subagents.
   3. The banner clears after a denial. If the turn just stops, it may stay until the user's next message. Fallback: a `Notification` hook with the `permission_prompt` matcher.
-  4. The new tasks (find, rate, best N, ask), parking and `not_sent` in a live session. The background wait is known to work.
+  4. The new tasks (find, rate, best N, ask), parking and `not_sent` in a live session. The background wait works.
 - **Other documents** (a transcript, a cover letter file) can't be attached: `stage_upload` and `submit_check` allow only the resume. Such jobs end as failed.
 - **`add_job` on Workday and Workable** is tested only with made-up responses. Greenhouse, Lever, Ashby and SmartRecruiters were checked against real postings.
 - **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
@@ -138,19 +152,19 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 
 - **Claude in Chrome as the browser.** It can upload any readable file, so the guarantee that only this job's PDF can be uploaded would become a rule in the skill instead of a limit in code. We keep pilotfish. A draft plan exists if this is revisited: make it an opt-in `apply_policy.browser` setting.
 
-## Next steps to v0.3.0, in order
+## Next steps, in order
 
-1. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
-2. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
-3. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
-4. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-5. **Tag `v0.3.0`** and publish a GitHub release with short notes.
+1. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
+2. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
+3. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
+4. **README demo:** a short GIF or screenshots of the dashboard, triage output, a tailored PDF and a filled form.
+5. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
+6. **Tag the release** and publish a GitHub release with short notes.
 
 Later:
 - `filters.entry_level_anywhere` (finding 3)
 - the pre-triage years filter (finding 4)
-- one-application-per-company limits (finding 5)
-- pay fields from the posted range (finding 6)
+- attaching other documents, such as a transcript (needs `stage_upload` and `submit_check` to allow named files)
 - a browser fallback for board lookup in `init` (finding 8)
 - more ATS boards (iCIMS, Recruitee, Darwinbox)
 - the CI cache fix

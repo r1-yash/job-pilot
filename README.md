@@ -45,12 +45,12 @@ Have your resume file ready (PDF, Word or LaTeX). Claude reads it, checks each s
 **5. Go:**
 
 ```
-/job-pilot:job-search run
+/job-pilot:job-search dashboard
 ```
 
-That finds jobs, rates them, tailors a resume for each and fills the forms. To go step by step instead, use `find`, `triage`, `prepare` and `apply` (see [Commands](#commands)). If anything looks wrong, run `/job-pilot:job-search doctor`.
+A page opens in your browser. There you find jobs, have them rated, and apply to the ones you like (see [Dashboard](#dashboard)).
 
-Prefer a page to a chat? Run `/job-pilot:job-search dashboard` (see [Dashboard](#dashboard)).
+Prefer the chat? `/job-pilot:job-search run` does the whole loop there, and `find`, `triage`, `prepare` and `apply` go step by step (see [Commands](#commands)). If anything looks wrong, run `/job-pilot:job-search doctor`.
 
 ## Commands
 
@@ -64,7 +64,7 @@ Prefer a page to a chat? Run `/job-pilot:job-search dashboard` (see [Dashboard](
 | `/job-pilot:job-search prepare <job_id>` | Tailored PDF plus a list of form answers |
 | `/job-pilot:job-search apply <job_id>` | Fill the application form |
 | `/job-pilot:job-search run [N]` | Loop: find, prepare, fill and (if allowed) submit, up to N jobs |
-| `/job-pilot:job-search dashboard` | Open a local page to queue jobs and track applications |
+| `/job-pilot:job-search dashboard` | Open a page in your browser to do all of this with buttons, and to track applications |
 
 ## Dashboard
 
@@ -72,7 +72,7 @@ Prefer a page to a chat? Run `/job-pilot:job-search dashboard` (see [Dashboard](
 /job-pilot:job-search dashboard
 ```
 
-A page on your own computer opens in your browser. Paste a job link there, or choose **Apply** beside a job, and the open Claude Code session works through the queue.
+A page on your own computer opens in your browser. Press a button, paste a job link or type a request there, and the open Claude Code session does the work.
 
 | Page | What you can do |
 |---|---|
@@ -84,11 +84,15 @@ A page on your own computer opens in your browser. Paste a job link there, or ch
 
 - **Queueing a job doesn't submit it.** The [auto-submit](#auto-submit) checks still decide. With auto-submit off, the filled form waits in the browser window. Submit it, then choose **I submitted it**. The browser has one tab, so other jobs are prepared meanwhile and filled in after that.
 - **One command for everything.** From your terminal, `claude "/job-pilot:job-search dashboard"` starts Claude Code and opens the page.
-- **It needs an open session.** The page stops when Claude Code closes. Your data and the queue are kept. Run the command again for a new link.
+- **It needs an open session.** The page stops when Claude Code closes. Your data and the queue are kept. Run the command again to reopen it. An old tab won't work, because each session has its own link.
 - **Permission prompts stay in the terminal.** The page tells you when one is waiting. See [Fewer interruptions](#fewer-interruptions).
 - **Only one session works the queue**, because all sessions share one `upload/` folder.
 - **If a session closes just as it was submitting**, the page asks you whether the application was sent before anything is tried again.
 - **It is private.** The page is reachable only from your computer, with the key in its link, and loads nothing from the internet. It can't change your auto-submit settings: say those in Claude Code.
+
+### Token counts
+
+They come from the session logs Claude Code keeps on your computer (`~/.claude/projects`). job-pilot looks through them for its own work and saves only dates, model names, job IDs and totals. They are approximate: if one message asks for job-pilot work and something else, all of it counts, and some setup replies are missed. "Re-read" is earlier chat that Claude goes over again, so it stays lower if the dashboard has its own session.
 
 ### Fewer interruptions
 
@@ -104,8 +108,6 @@ Two things decide how often you are asked:
 Claude then uses job-pilot and clicks in its browser without asking. The submit checks still apply. The short command that waits for your next click on the page may still ask.
 
 You are still asked about a fact your profile lacks, a CAPTCHA or login, and a statement that you wrote the answers yourself when Claude wrote some.
-
-**Token counts** come from the session logs Claude Code keeps on your computer (`~/.claude/projects`). job-pilot looks through them for its own work and saves only dates, model names, job IDs and totals. They are approximate: if one message asks for job-pilot work and something else, all of it counts, and some setup replies are missed. "Re-read" is earlier chat that Claude goes over again, so it stays lower if the dashboard has its own session.
 
 ## Experience level
 
@@ -137,7 +139,7 @@ Everything about you lives in one folder on your machine (the `job_pilot_home` y
   upload/             the only folder the browser can upload from
   submissions.log     one line per submitted application
   history.csv         every status change, with its date
-  queue.json          jobs you queued on the dashboard
+  queue.json          what you asked for on the dashboard
   usage.json          token totals
 ```
 
@@ -223,9 +225,10 @@ Applying is the only step that uses a browser. job-pilot uses [pilotfish](https:
 - **Master resume checks:** in code, `build_resume` refuses a master that lacks a link from `facts.yaml` or a section the fact-checker relies on, and warns when the master has more pages than your original. Comparing how the two look is left to Claude (the skill), so look at the draft before you approve it.
 - **Checkboxes that speak for you:** consents and acknowledgements are ticked only with `auto_consent: true`. A statement that the answers are your own work is never ticked if Claude wrote any of them, so that form waits for you. See [Auto-submit](#auto-submit).
 - **Email verification codes:** some Greenhouse forms send a code to your email after submit. Claude asks you to enter it, or reads it from your email if you turned on `auto_verify_code`.
-- **One application per company:** some companies accept only one application per program (e.g. one new-grad role across all locations). job-pilot doesn't detect this yet, so pick the location you want before it applies.
+- **One application per company:** some companies accept only one application per program (e.g. one new-grad role across all locations). When Claude sees such a rule, it applies to your best match there and skips the rest. If you care which location it is, apply to that one yourself from the list.
+- **Other documents:** only your resume can be attached. If a form requires a transcript or another file, job-pilot skips the job and tells you.
 - **Filters are AND, not OR:** a job must pass both the title filter and the location filter. You can't yet say "entry-level roles anywhere, plus any role near me"; run `find` twice with different `targets.yaml` settings instead.
-- **Mid-level roles without "senior" in the title:** many large boards don't put seniority in their titles, so `find` can return hundreds of jobs that triage then skips for years of experience. Narrow `title_include` or the companies if triage takes too long.
+- **Mid-level roles without "senior" in the title:** many large boards don't put seniority in their titles, so `find` can return hundreds of jobs that triage then skips for years of experience. Triage drops the clear mismatches quickly, but narrow `title_include` or the companies if it still takes too long.
 - **Dashboard links:** only Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Workday postings can be added. For a company's own careers page, Claude looks for one of those behind it. EU-hosted Lever and Greenhouse boards and LinkedIn aren't supported. Lever, Ashby and Workday don't state the company's name, so you may be asked for it.
 - **Rate limits:** large Workday sites sometimes refuse requests (HTTP 429). That company is skipped for the run; try again later.
 
