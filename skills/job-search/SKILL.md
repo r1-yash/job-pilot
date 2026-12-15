@@ -68,7 +68,13 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
    | 6 or more | senior | 2 pages |
 
 3. Tell the user the level and ask whether it fits. They may override it (e.g. 5 years, but applying as senior).
-4. Write both to `targets.yaml` `profile`. Then go on with the mode they asked for.
+4. Write both to `targets.yaml` `profile`.
+5. **Bring the older settings in line with the level.** A profile set up before the level existed may still hold beginner settings that would hide the user's jobs. Compare the level with:
+   - `facts.yaml` `target_levels` and `max_years_required` (init step 6);
+   - `targets.yaml` `title_exclude` (init step 7).
+
+   Propose the changes those steps describe, and apply only what the user confirms. For mid and senior, also ask for the fields in init step 5, and offer a resume length as in init step 9. `doctor` warns about such a mismatch.
+6. Then go on with the mode they asked for.
 
 **Resume length** is `facts.yaml` `resume.pages`, 1 to 3. `null` means the level's default from the table. If the user asks for more pages than their level's default, warn them once (*"Recruiters expect N page(s) at your level; longer resumes often get skimmed. Keep M?"*) and do what they confirm. Never block it.
 

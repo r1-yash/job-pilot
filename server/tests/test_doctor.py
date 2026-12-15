@@ -50,6 +50,9 @@ def test_doctor_shows_level_and_resume_length(home):
     out = doctor.run()
     assert "level: senior (7 years), tailored resume: 2 pages" in out
     assert "more than the" not in out
+    # the template's beginner settings no longer match a senior level
+    assert "target_levels (new-grad, junior) doesn't include it" in out
+    assert "title_exclude still drops senior, sr" in out
 
     f = yaml.safe_load((home / "facts.yaml").read_text())
     f["resume"] = {"pages": 3}

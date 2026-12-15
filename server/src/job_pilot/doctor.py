@@ -152,6 +152,21 @@ def run() -> str:
             ok.append(f"level: {prof['level'] or 'not set'}"
                       + (f" ({years:g} years)" if years is not None else "")
                       + f", tailored resume: {pages} page{'s' if pages != 1 else ''}")
+            lvl = prof["level"]
+            if lvl in ("mid", "senior"):
+                tl = [str(x).lower() for x in facts.get("target_levels") or []]
+                if lvl not in tl:
+                    warn.append(f"level is {lvl} but facts.yaml target_levels ({', '.join(tl) or 'empty'}) "
+                                f"doesn't include it: triage will skip {lvl} roles")
+                try:
+                    excl = [str(x).lower() for x in
+                            ((config.targets(required=False).get("filters") or {}).get("title_exclude") or [])]
+                except config.ConfigError:
+                    excl = []
+                stale = [w for w in ("senior", "sr") if w in excl]
+                if stale:
+                    warn.append(f"level is {lvl} but targets.yaml title_exclude still drops "
+                                f"{', '.join(stale)}: find will throw those jobs away")
             if pages > rec:
                 warn.append(f"resume.pages is {pages}, more than the {rec} recommended for "
                             f"{prof['level'] or 'an unset level'} (allowed: the user chose it)")

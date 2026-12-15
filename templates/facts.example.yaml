@@ -28,7 +28,7 @@ target_levels:                       # any of: intern, new-grad, junior, mid, se
 not_roles:                           # roles to skip even if the title passes the filters
   - sales
   - frontend-only
-max_years_required: 2                # optional cap: skip jobs that require more years than this (null = no cap)
+max_years_required: null             # optional cap: skip jobs that require more years than this (null = no cap)
                                      # (your own years and level are in targets.yaml profile)
 
 # ---------------------------------------------------------------- background
