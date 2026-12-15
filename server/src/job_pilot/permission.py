@@ -28,6 +28,9 @@ def sentence(tool: str) -> str:
 def waiting() -> dict | None:
     try:
         d = json.loads((paths.home() / "permission.json").read_text(encoding="utf-8"))
+        # A session that closed at a prompt leaves its note behind. Only the one working the queue now counts.
+        if d["session_id"] != (paths.home() / "queue.session").read_text(encoding="utf-8"):
+            return None
         return {"text": sentence(str(d["tool"])), "since": str(d.get("at", ""))}
     except (OSError, ValueError, KeyError, TypeError):
         return None

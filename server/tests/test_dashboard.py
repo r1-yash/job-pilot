@@ -158,6 +158,9 @@ def test_permission_notice(web):
         {"session_id": "s", "tool": "mcp__plugin_job-pilot_pilotfish__browser_click", "at": "2026-01-01T00:00:00Z"}))
     assert web.state()["permission"] is None                        # no session is working the queue
     queue.next_entry()
+    (web.home / "queue.session").write_text("a later session")
+    assert web.state()["permission"] is None                        # left behind by a session that closed
+    (web.home / "queue.session").write_text("s")
     assert web.state()["permission"]["text"] == \
         "Claude is waiting in the terminal for your permission to click in the browser."
 
