@@ -32,7 +32,7 @@ OPEN = {"queued", "working", "needs_you", "parked", "submitting", "filled"}
 TASKS = ("find", "triage", "run", "ask")
 MAX_RUN, MAX_CHOICES, KEEP_FINISHED, KEEP_LOG = 50, 4, 40, 40
 NEW = {"kind": "job", "count": None, "text": "", "job_id": "", "state": "queued", "message": "", "questions": {},
-       "choices": [], "reply": "", "company": "", "prepare_anyway": False, "clicked": False, "can_retry": False,
+       "choices": [], "reply": "", "company": "", "prepare_anyway": False, "clicked": False, "can_retry": False, "was_parked": False,
        "tab": "", "worker": "", "log": []}
 ACTIVE = {"working", "submitting"}                     # a session is on it
 APPLIED = {"submitted", "rejected", "interview", "offer"}
@@ -238,6 +238,9 @@ def best_jobs(data: dict | None = None) -> list[dict]:
             and not gate.problems(as_if, {**r, "status": "prepared"}, r["job_id"], entries)
             and not _same_job(data, r["job_id"])]
     busy = {gate._company_key(r["company"]) for r in tracker.read_rows() if _same_job(data, r["job_id"])}
+    last = {e["job_id"]: e for e in data["entries"] if e["job_id"]}                 # the newest entry of each job
+    failed = {i for i, e in last.items() if e["state"] == "failed" and not e["can_retry"]}
+    rows = [r for r in rows if r["job_id"] not in failed]
     out = []
     for r in sorted(rows, key=lambda r: -int(r["fit_score"] or 0)):
         key = gate._company_key(r["company"])
@@ -272,7 +275,7 @@ def _expand(run: dict, data: dict, searched: bool) -> bool:
 # ---------------------------------------------------------------- the session's side
 def next_entry() -> dict | None:
     """Claim the next entry: this session's own unfinished one, then the one whose form is in the tab, then
-    a parked job if the tab is free, then the oldest queued. `browser_busy` names the entry that holds the tab."""
+    the oldest queued, and parked jobs last, once the tab is free: they may need the user. `browser_busy` names the entry that holds the tab."""
     _become_worker()
     with tracker.locked(queue_path()):
         data = _load()
@@ -282,7 +285,7 @@ def next_entry() -> dict | None:
             holder = _tab_holder(data)
             queued = [x for x in data["entries"] if x["state"] == "queued"]
             parked = [] if holder else [x for x in data["entries"] if x["state"] == "parked"]
-            e = next((x for x in queued if x is holder), None) or next(iter(parked + queued), None)
+            e = next((x for x in queued if x is holder), None) or next(iter(queued + parked), None)
             if e is None:
                 wake_path().unlink(missing_ok=True)
                 break
@@ -342,6 +345,8 @@ def update(entry_id: str, state: str | None = None, message: str | None = None,
             _set(e, state, e["message"] if message is None else message)
             if state == "submitting":
                 e["clicked"] = True
+            if state == "parked":
+                e["was_parked"] = True
             if state in ("needs_you", "filled", "parked"):
                 held = state == "filled" or (state == "needs_you" and (holds_tab or e["clicked"]))
                 e["tab"] = WORKER_ID if held and not task else ""

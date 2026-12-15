@@ -325,3 +325,22 @@ def test_reads_a_queue_from_an_older_version(jobs):
            "questions": {}, "company": "", "prepare_anyway": False, "clicked": False, "worker": "x", "added": "", "updated": ""}
     queue.queue_path().write_text(json.dumps({"worker": "x", "entries": [old]}))
     assert entry("a1")["kind"] == "job" and entry("a1")["log"] == []
+
+
+def test_run_does_not_pick_a_job_that_could_not_be_done(home):
+    rated(home)
+    queue.add(job_id="co3__2")
+    queue.update(queue.next_entry()["id"], "failed", "It needs a transcript")
+    assert "co3__2" not in [r["job_id"] for r in queue.best_jobs()]
+    queue.add(job_id="co1__1")
+    queue.update(queue.next_entry()["id"], "failed", "Rate limited", can_retry=True)
+    assert "co1__1" in [r["job_id"] for r in queue.best_jobs()]
+
+
+def test_jobs_that_need_the_user_go_last(jobs):
+    a, b = (queue.add(job_id=f"examplecorp__{n}")[0]["id"] for n in (1, 2))
+    queue.next_entry()
+    queue.update(a, "parked", "Needs you at the end")
+    assert queue.next_entry()["id"] == b
+    queue.update(b, "failed", "closed")
+    assert "parked before: yes" in server.queue_next()

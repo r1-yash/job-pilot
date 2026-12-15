@@ -350,7 +350,7 @@ Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__brow
 
    Snapshot the whole form (`whole_page: true`) and list **every** field before you fill one: what it asks, whether it is required, and where its answer comes from. Include file uploads, such as a transcript or a cover letter. If a required file or fact is missing, deal with it now, not after the form is filled.
 
-   **Forms that take one application per person or per period:** if another tracked job at that company fits better, do that one. Otherwise go on with this one, and set the company's others to `skipped` with the reason. Don't ask, unless the user queued several themselves.
+   **Forms that take one application per person or per period:** if another tracked job at that company fits better, do that one. (On the dashboard, always do the job in the entry.) Otherwise go on with this one, and set the company's others to `skipped` with the reason. Don't ask, unless the user queued several themselves.
 4. **Fill each field from `jobs/<id>/answers.md` and `facts.yaml`.** Attach the resume with `browser_upload`, by the file name `stage_upload` printed.
    - **Free-text / opinion questions** (why this company, what interests you, describe a project, team preferences):
      - Use the drafts in `answers.md`. If there is none and `claude_writes_free_text` is `true`, write the answer yourself in the candidate's voice.
@@ -419,6 +419,7 @@ A page on the user's own computer that replaces the terminal: they press a butto
    - "already in the queue", or the tracker says it was already submitted: set `failed` and say so.
 5. **Work it**, from wherever its tracker status left off: `triage`, then `prepare`, then `apply`. Send a short message at each stage, such as "Tailoring your resume". Never put answers or personal details in it.
    - **`browser: BUSY`:** pilotfish has one tab, and a form is waiting for the user in it. Never open another page then. Triage and prepare this job, then set `parked`. It comes back by itself.
+   - **The form will need the user at the end** (a statement you may not tick, or `submit_check` blocks): set `parked` before you fill it, unless `queue_next` said `parked before: yes`. Jobs you can finish alone then go first, instead of waiting behind this form.
    - **Verdict skip**, without `prepare_anyway`: set `needs_you`, with the reason as the message. The page offers **Apply anyway**.
    - **A missing fact:** first do everything else, so you ask once: list every field of the form, and find every fact that is missing. Then set `needs_you` with all of them, as `questions={"answers.<field>": "<the question>"}`. The tab is free again; refill the form from `answers.md` when the entry comes back. Read `facts.yaml` again then.
    - **A CAPTCHA, login or code:** set `needs_you` with `holds_tab=true`, and say what to do in the browser window. When the entry comes back, look at the open tab before you navigate.
@@ -428,7 +429,7 @@ A page on the user's own computer that replaces the terminal: they press a butto
      - **The page visibly refuses it** (a required or invalid field is marked): nothing was sent. Set `working` with `not_sent=true`, fix the field, check everything again, and go on. If only the user can fix it, set `needs_you` with `not_sent=true`.
      - **No confirmation and no such error:** set `needs_you`. The page asks the user whether it was sent. Never click twice.
    - **Otherwise:** set the tracker to `filled`, then `queue_update` to `filled`. The message says what is left for them, in the order they should do it. The user submits in the browser window and confirms on the page, which logs it. Don't log it again.
-   - **It can't be done** (posting closed, resume can't pass the fact-check, a document is required that the user doesn't have): set `failed` and say why. Add `can_retry=true` only if trying again later could work, such as after a rate limit.
+   - **It can't be done** (posting closed, resume can't pass the fact-check, a document is required that the user doesn't have): set the tracker to `skipped` with the reason, then `failed` here, and say why. If trying again later could work, such as after a rate limit, leave the tracker as it is and add `can_retry=true`.
 7. Go back to step 2 until the user stops you. If the user asks for something else meanwhile, do it, then go back.
 
 ## Applications made outside job-pilot

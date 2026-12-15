@@ -100,7 +100,7 @@ Two things decide how often you are asked:
 { "permissions": { "allow": ["mcp__plugin_job-pilot_job-pilot", "mcp__plugin_job-pilot_pilotfish"] } }
 ```
 
-Claude then uses job-pilot and clicks in its browser without asking. The submit checks still apply.
+Claude then uses job-pilot and clicks in its browser without asking. The submit checks still apply. The short command that waits for your next click on the page may still ask.
 
 You are still asked about a fact your profile lacks, a CAPTCHA or login, and a statement that you wrote the answers yourself when Claude wrote some.
 
