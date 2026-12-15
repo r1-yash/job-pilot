@@ -115,13 +115,17 @@ details.add { margin-top: var(--s4); } .year { overflow-x: auto; scrollbar-width
 .l1 { background: var(--a1) !important; } .l2 { background: var(--a2) !important; } .l3 { background: var(--a3) !important; } .l4 { background: var(--a4) !important; }
 .key { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: var(--s2); font-size: var(--t-xs); color: var(--dim); } .key i { width: 11px; height: 11px; border-radius: 3px; background: var(--a0); }
 
+/* shown at once over anything with data-tip: the browser's own title text waits a second */
+.tip { position: fixed; z-index: 10; top: 0; left: 0; padding: 5px 9px; border-radius: 8px; background: light-dark(#0a0a0a, #fafafa); color: light-dark(#fafafa, #0a0a0a); font-size: var(--t-xs); font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: var(--float); }
+[data-tip]:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+
 /* tags */
 .tag { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; font-size: var(--t-sm); font-weight: 500; white-space: nowrap; background: var(--sunk); color: var(--dim); } .tag.lime { background: var(--lime); color: var(--lime-ink); } .tag.yellow { background: var(--yellow); color: var(--yellow-ink); } .tag.rose { background: var(--rose); color: var(--rose-ink); } .tag.cyan { background: var(--cyan); color: var(--cyan-ink); } .tag.purple { background: var(--purple); color: var(--purple-ink); }
 
 /* jobs */
 .bar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s4); } .bar .find { flex: 1 1 15rem; }
 .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunk); }
-.seg button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 7px; background: none; font-size: var(--t-sm); font-weight: 500; color: var(--ink2); } .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--lift); } .seg .num { margin-left: 5px; color: var(--dim); font-weight: 400; }
+.seg button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 7px; background: none; font-size: var(--t-sm); font-weight: 500; color: var(--ink2); } .seg button[aria-pressed="true"] { background: light-dark(#ffffff, #404040); color: var(--ink); font-weight: 600; box-shadow: var(--lift); } .seg .num { margin-left: 5px; color: var(--dim); font-weight: 400; }
 .sheetcard { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow: clip; } .sheetcard .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); } .top p { font-size: var(--t-sm); color: var(--dim); } .top p b { display: block; font-size: var(--t-md); font-weight: 600; color: var(--ink); }
 .search { flex: 0 1 280px; border-color: transparent; border-radius: 99px; background: var(--sunk); padding-inline: var(--s4); } .sheetcard .seg { margin: 0 var(--s4) var(--s3); width: fit-content; max-width: calc(100% - 2 * var(--s4)); }
 .jobs table { table-layout: fixed; } .jobs th { padding: 10px var(--s3); background: var(--sunk); border-block: 1px solid var(--line); } .jobs td { padding: 10px var(--s3); } .jobs tbody tr:first-child td { border-top: 0; } .jobs th:first-child, .jobs td:first-child { width: 48px; padding-left: var(--s4); } .jobs .c-tag { width: 132px; } .jobs .c-fit { width: 76px; } .jobs .c-do { width: 128px; text-align: right; } .jobs th:last-child, .jobs td:last-child { padding-right: var(--s4); } .jobs th button { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; } .jobs th[aria-sort] button { color: var(--ink); } .jobs .who { align-items: center; }
@@ -164,6 +168,7 @@ table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); } th { p
   </main>
 </div>
 <dialog id="job"></dialog>
+<div id="tip" class="tip" role="tooltip" hidden></div>
 <noscript><p>This page needs JavaScript to read your job data.</p></noscript>
 <script nonce="__NONCE__">
 "use strict";
@@ -360,7 +365,7 @@ function activity() {
   for (let w = 0; w < 53; w++) {
     const start = at(first, w * 7), m = start.getMonth(), label = m !== month && w < 51 && (w > 0 || start.getDate() < 15); month = m;
     cells.push(el("b", {}, label ? start.toLocaleDateString("en-GB", { month: "short" }) : ""));
-    for (let i = 0; i < 7; i++) { const d = at(start, i), k = key(d), c = count[k] || 0; cells.push(k > today ? el("i", { class: "none" }) : el("i", { class: c ? "l" + (c < 2 ? 1 : c < 4 ? 2 : c < 8 ? 3 : 4) : "", title: `${day(k)}: ${c || "no"} application${c === 1 ? "" : "s"}` })); }
+    for (let i = 0; i < 7; i++) { const d = at(start, i), k = key(d), c = count[k] || 0; cells.push(k > today ? el("i", { class: "none" }) : el("i", { class: c ? "l" + (c < 2 ? 1 : c < 4 ? 2 : c < 8 ? 3 : 4) : "", "data-tip": `${c || "No"} application${c === 1 ? "" : "s"} on ${new Date(k + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}` })); }
   }
   const year = el("div", { class: "year" }, el("div", { class: "cells", role: "img", "aria-label": `${total} applications in the last year, at most ${top} in a day` }, cells));
   requestAnimationFrame(() => { year.scrollLeft = year.scrollWidth; });
@@ -369,7 +374,7 @@ function activity() {
 }
 const rated = j => j.fit_score !== "" && +j.fit_score >= 65;
 function aside() {
-  const n = f => S.jobs.filter(f).length, rows = [["Not rated yet", n(j => j.status === "found"), "jobs", "new"], ["Good matches", S.best.length, "jobs", "good"], ["Applied", S.applications.length, "applications"], ["Interviews", n(j => j.status === "interview"), "applications"], ["Offers", n(j => j.status === "offer"), "applications"]];
+  const n = f => S.jobs.filter(f).length, rows = [["Not rated yet", n(j => j.status === "found"), "jobs", "new"], ["Good matches", n(SHOW.good[1]), "jobs", "good"], ["Applied", S.applications.length, "applications"], ["Interviews", n(j => j.status === "interview"), "applications"], ["Offers", n(j => j.status === "offer"), "applications"]];
   const best = S.best.slice(0, 5).map(id => S.jobs.find(j => j.job_id === id)).filter(Boolean);
   return [el("section", {}, el("h2", {}, "Your search"), el("div", { class: "pipe" }, rows.map(([t, v, at, show]) => el("button", { type: "button", onclick: () => go(at, show ? { show, q: "" } : {}) }, t, el("b", { class: "num" }, fmt(v)))))),
     best.length > 0 && el("section", {}, el("h2", {}, "Best matches"), el("ul", { class: "list" }, best.map(j => el("li", {}, el("span", { class: "fit good" }, j.fit_score), el("div", { class: "grow" }, el("button", { type: "button", class: "open", onclick: () => details(j.job_id) }, el("h3", {}, j.title), el("p", {}, j.company))), applyButton(j)))))];
@@ -514,7 +519,7 @@ function chart(days) {
   for (let v = 0; v <= top + 1e-6; v += step) svg.append(s("line", { x1: L, x2: W, y1: y(v), y2: y(v) }), s("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, compact(v)));
   days.forEach((d, i) => {
     const w = Math.min(24, slot - 4), r = s("rect", { x: L + slot * i + (slot - w) / 2, y: y(fresh(d)), width: w, height: Math.max(0, y(0) - y(fresh(d))), rx: 1 });
-    r.append(s("title", {}, `${day(d.date)}: ${fmt(fresh(d))} new tokens`)); svg.append(r);
+    r.setAttribute("data-tip", `${fmt(fresh(d))} new tokens on ${day(d.date)}`); svg.append(r);
     if (i % Math.ceil(days.length / 7) === 0) svg.append(s("text", { x: L + slot * (i + 0.5), y: H - 6, "text-anchor": "middle" }, day(d.date)));
   });
   return svg;
@@ -531,6 +536,18 @@ function tokenParts() {
     el("h2", {}, "By day"), el("div", { class: "panel" }, table("Day", [...t.days].reverse(), x => day(x.date)))];
 }
 const usage = () => [el("h1", {}, "Usage"), ...tokenParts()];
+
+// ---------------------------------------------------------------- tooltip
+function tip(ev) {
+  const t = $("#tip"), on = ev.target.closest?.("[data-tip]");
+  t.hidden = !on; if (!on) return;
+  t.textContent = on.dataset.tip;
+  const a = on.getBoundingClientRect(), b = t.getBoundingClientRect(), x = Math.max(8, Math.min(innerWidth - b.width - 8, a.left + a.width / 2 - b.width / 2)), y = a.top - b.height - 8;
+  t.style.transform = `translate(${Math.round(x)}px, ${Math.round(y < 8 ? a.bottom + 8 : y)}px)`;
+}
+for (const name of ["pointerover", "pointerdown"]) document.addEventListener(name, tip);
+document.documentElement.addEventListener("pointerleave", ev => { if (ev.pointerType !== "touch") $("#tip").hidden = true; });   // a lifted finger leaves too
+addEventListener("scroll", () => { $("#tip").hidden = true; }, true);
 
 // ---------------------------------------------------------------- loop
 const DATA = { jobs: () => [S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], applications: () => S.applications, profile: () => S.questions, usage: () => S.tokens };
