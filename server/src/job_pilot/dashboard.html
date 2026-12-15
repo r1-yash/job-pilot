@@ -3,205 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job applications</title>
-<meta name="description" content="Your job applications, the apply queue and what needs you next.">
+<title>job-pilot</title>
 <style nonce="__NONCE__">
 :root {
-  color-scheme: light;
-  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px;
-  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-2xl: 1.728rem;
-  --dur-micro: 120ms; --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --color-paper: oklch(97% 0.006 55); --color-paper-2: oklch(94.5% 0.007 55); --color-paper-3: oklch(91.5% 0.009 55);
-  --color-ink: oklch(21% 0.012 38); --color-ink-2: oklch(33% 0.013 40); --color-muted: oklch(47% 0.013 45);
-  --color-rule: oklch(87% 0.009 55); --color-rule-2: oklch(81% 0.011 55); --color-sheet: oklch(98.8% 0.0045 80);
-  --color-accent: oklch(54% 0.165 29); --color-accent-ink: oklch(98.8% 0.0045 80); --color-accent-wash: oklch(96.6% 0.012 40); --color-focus: oklch(54% 0.17 30);
-  --color-error: oklch(48% 0.18 27); --color-on-ink: oklch(97% 0.006 55);
-  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --radius-card: 8px; --radius-input: 6px;
-  --z-base: 1; --z-sticky: 200;
+  color-scheme: light dark;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 36px;
+  --t-xs: 0.78rem; --t-sm: 0.875rem; --t-md: 0.9375rem; --t-lg: 1.125rem; --t-xl: 1.5rem;
+  --bg: light-dark(oklch(97.6% 0.004 160), oklch(17.5% 0.008 165)); --card: light-dark(oklch(100% 0 0), oklch(21.5% 0.009 165));
+  --sunk: light-dark(oklch(95.6% 0.006 160), oklch(25.5% 0.011 165)); --line: light-dark(oklch(91% 0.007 160), oklch(30.5% 0.012 165)); --edge: light-dark(oklch(66% 0.012 160), oklch(52% 0.015 165));
+  --ink: light-dark(oklch(22% 0.015 165), oklch(95% 0.006 160)); --ink2: light-dark(oklch(38% 0.014 165), oklch(82% 0.009 160)); --dim: light-dark(oklch(49% 0.014 165), oklch(69% 0.012 160));
+  --go: light-dark(oklch(45% 0.105 162), oklch(76% 0.14 160)); --go-ink: light-dark(oklch(99% 0.005 160), oklch(18% 0.03 165)); --go-soft: light-dark(oklch(94.5% 0.035 162), oklch(29% 0.045 163)); --go-hover: light-dark(oklch(39% 0.095 162), oklch(82% 0.13 160));
+  --you: light-dark(oklch(50% 0.12 55), oklch(82% 0.13 78)); --you-soft: light-dark(oklch(97% 0.03 80), oklch(26.5% 0.035 70)); --you-line: light-dark(oklch(84% 0.09 75), oklch(45% 0.07 72)); --bad: light-dark(oklch(50% 0.17 27), oklch(75% 0.14 25));
+  --shade: light-dark(oklch(20% 0.02 165 / 0.35), oklch(8% 0.01 165 / 0.6)); --lift: 0 1px 2px light-dark(oklch(20% 0.02 165 / 0.06), oklch(0% 0 0 / 0.3));
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --r: 12px; --r-in: 8px;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
-html { scrollbar-color: var(--color-muted) var(--color-paper); }
-body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.5; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
-::selection { background: var(--color-ink); color: var(--color-on-ink); }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--t-md)/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--go); outline-offset: 2px; }
 [hidden] { display: none !important; }
-h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, h3 { font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; min-width: 0; text-wrap: balance; }
-h2 { font-size: var(--text-lg); }
-h3 { font-size: var(--text-md); }
-a { color: inherit; text-decoration-color: var(--color-rule-2); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-button, input, select { font: inherit; color: inherit; }
+h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
+h1 { font-size: var(--t-xl); letter-spacing: -0.02em; }
+h2 { font-size: var(--t-lg); letter-spacing: -0.01em; }
+h3 { font-size: var(--t-md); }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
 .num { font-variant-numeric: tabular-nums; }
-.quiet { color: var(--color-muted); }
-.small { font-size: var(--text-sm); }
+.quiet { color: var(--dim); } .small { font-size: var(--t-sm); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 
 /* controls */
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 var(--space-md); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background: var(--color-sheet); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
-.btn:active { transform: translateY(1px); }
-.btn.primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-ink); }
-.btn.plain { border-color: transparent; background: transparent; padding: 0 var(--space-xs); color: var(--color-ink-2); text-decoration: underline; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.2em; }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 36px; padding: 0 var(--s4); border: 1px solid var(--line); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); font-weight: 550; white-space: nowrap; transition: background-color 120ms, border-color 120ms; }
+.btn.go { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+.btn.plain { border-color: transparent; background: none; padding: 0 var(--s2); color: var(--dim); font-weight: 500; }
+.btn:disabled { opacity: 0.5; cursor: default; }
 @media (hover: hover) {
-  .btn:hover:not(:disabled) { background: var(--color-paper-3); }
-  .btn.primary:hover:not(:disabled) { background: var(--color-ink-2); }
-  .field:hover:not(:disabled) { background-color: var(--color-paper-2); }
-  tbody tr:hover { background: var(--color-paper-2); }
-  .tabs button:hover { color: var(--color-ink); }
-  a:hover { text-decoration-color: var(--color-ink); }
+  .btn:hover:not(:disabled) { border-color: var(--edge); background: var(--sunk); }
+  .btn.go:hover:not(:disabled) { background: var(--go-hover); border-color: var(--go-hover); }
+  .btn.plain:hover { border-color: transparent; color: var(--ink); }
+  .nav button:hover, .pipe button:hover, .jobs li:hover { background: var(--sunk); }
+  .open:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
 }
-.field { width: 100%; min-width: 0; height: 36px; padding: 0 var(--space-sm); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background-color: var(--color-sheet); font-size: var(--text-sm); outline: 2px solid transparent; outline-offset: -2px; }
-.field:focus-visible { outline-color: var(--color-focus); outline-offset: -2px; }
-.field::placeholder { color: var(--color-muted); opacity: 1; }
-.field[aria-invalid="true"] { border-color: var(--color-error); }
-label, .label { display: block; margin-bottom: var(--space-2xs); font-size: var(--text-sm); font-weight: 500; }
-.help { min-height: 1lh; margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
-.help.bad { color: var(--color-error); }
-.row { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
-.ask { display: flex; gap: var(--space-xs); }
-.ask .field { flex: 1; }
+.field { width: 100%; min-width: 0; min-height: 36px; padding: 0 var(--s3); border: 1px solid var(--edge); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); }
+.field::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
+.field[aria-invalid="true"] { border-color: var(--bad); }
+label { display: block; margin-bottom: var(--s1); font-size: var(--t-sm); font-weight: 500; }
+.help { margin-top: var(--s1); font-size: var(--t-sm); color: var(--dim); } .help.bad { color: var(--bad); } .help:empty { display: none; }
+.ask { display: flex; gap: var(--s2); } .ask .field { flex: 1; }
 
 /* shell */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); max-width: 1440px; margin-inline: auto; padding: var(--space-md) var(--space-xl); }
-.bar h1 { font-size: var(--text-md); margin-right: auto; }
-.bar p { font-size: var(--text-sm); color: var(--color-muted); }
-.bar b { color: var(--color-ink); font-weight: 500; }
-.notice { background: var(--color-accent); color: var(--color-accent-ink); }
-.notice.off { background: var(--color-ink); color: var(--color-on-ink); }
-.notice p { max-width: 1440px; margin-inline: auto; padding: var(--space-sm) var(--space-xl); font-weight: 500; }
-.shell { display: grid; grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); gap: var(--space-xl); align-items: start; max-width: 1440px; margin-inline: auto; padding: var(--space-xs) var(--space-xl) var(--space-xl); }
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); max-width: 1480px; margin-inline: auto; min-height: 100dvh; }
+.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s5) var(--s4); border-right: 1px solid var(--line); overflow-y: auto; }
+.brand { padding: 0 var(--s3); font-size: var(--t-lg); font-weight: 650; letter-spacing: -0.02em; }
+.nav { display: grid; gap: 2px; }
+.nav button { display: flex; justify-content: space-between; align-items: center; min-height: 38px; padding: 0 var(--s3); border: 0; border-radius: var(--r-in); background: none; font-weight: 500; color: var(--ink2); text-align: left; }
+.nav button[aria-current] { background: var(--go-soft); color: var(--go); font-weight: 600; }
+.nav .num { font-size: var(--t-sm); font-weight: 500; color: var(--dim); }
+.nav .num.hot { padding: 0 7px; border-radius: 99px; background: var(--you); color: var(--card); font-weight: 600; }
+.facts { margin-top: auto; padding: var(--s3); font-size: var(--t-sm); display: grid; gap: 6px; border-top: 1px solid var(--line); }
+.facts div { display: flex; justify-content: space-between; gap: var(--s2); color: var(--dim); } .facts b { font-weight: 550; color: var(--ink2); } .facts b.on { color: var(--go); }
+.facts p { color: var(--ink2); font-weight: 550; margin-bottom: var(--s1); }
+.main { padding: var(--s5) var(--s6) var(--s6); min-width: 0; }
+.notice { display: flex; gap: var(--s3); margin-bottom: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--you-line); border-radius: var(--r); background: var(--you-soft); font-weight: 550; }
+.view > h1 { margin-bottom: var(--s4); }
 
-/* the queue */
-.queue { position: sticky; top: var(--space-md); max-height: calc(100dvh - 2 * var(--space-md)); overflow-y: auto; scrollbar-width: thin; background: var(--color-sheet); border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); }
-.add { padding: var(--space-md); }
-.group > h2 { display: flex; justify-content: space-between; padding: var(--space-sm) var(--space-md) var(--space-xs); border-top: 1px solid var(--color-rule); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; }
-.group.yours { background: var(--color-accent-wash); }
-.group.yours > h2 { color: var(--color-accent); border-top-color: var(--color-accent); }
-.item { padding: var(--space-xs) var(--space-md) var(--space-md); }
-.item + .item { border-top: 1px solid var(--color-rule); padding-top: var(--space-sm); }
-.item .msg { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); overflow-wrap: anywhere; }
-.item form { margin-top: var(--space-sm); }
-.item .row { margin-top: var(--space-sm); }
-.item .row > .plain:first-child { margin-left: calc(-1 * var(--space-xs)); }
-.item .help:empty { display: none; }
-.item .company { font-size: var(--text-sm); color: var(--color-muted); overflow-wrap: anywhere; }
-.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2xs); margin-top: var(--space-sm); font-size: var(--text-xs); color: var(--color-muted); }
-.steps li { padding-top: var(--space-2xs); border-top: 3px solid var(--color-rule-2); }
-.steps .done { border-top-color: var(--color-ink); color: var(--color-ink-2); }
-.steps .now { border-top-color: var(--color-muted); color: var(--color-ink); font-weight: 600; }
-.steps .now::after { content: "…"; }
-.upnext { display: flex; justify-content: space-between; gap: var(--space-xs); align-items: center; padding: var(--space-2xs) var(--space-xs) var(--space-2xs) var(--space-md); }
-.upnext p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); }
-.blank { padding: var(--space-sm) var(--space-md) var(--space-lg); border-top: 1px solid var(--color-rule); font-size: var(--text-sm); color: var(--color-muted); }
+/* home */
+.cmd { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
+.cmd .box { display: flex; gap: var(--s2); align-items: flex-end; padding: var(--s2) var(--s2) var(--s2) var(--s4); border: 1px solid var(--edge); border-radius: var(--r-in); }
+.cmd .box:focus-within { border-color: var(--go); outline: 1px solid var(--go); }
+.cmd textarea { flex: 1; min-width: 0; padding: 6px 0; border: 0; outline: 0; resize: none; background: none; font-size: 1rem; line-height: 1.5; field-sizing: content; min-height: 36px; max-height: 180px; }
+.quick { margin-top: var(--s3); }
+.best { display: inline-flex; align-items: stretch; } .best .btn { border-radius: var(--r-in) 0 0 var(--r-in); } .best select { width: auto; border-radius: 0 var(--r-in) var(--r-in) 0; border-color: var(--line); border-left: 0; padding-inline: var(--s2); font-weight: 550; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s5); align-items: start; margin-top: var(--s5); }
+.group + .group, .aside > * + * { margin-top: var(--s5); }
+.group > h2, .aside h2 { display: flex; gap: var(--s2); margin-bottom: var(--s3); font-size: var(--t-md); }
+.group > h2 .num { color: var(--dim); font-weight: 500; }
+.card { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--lift); }
+.card + .card { margin-top: var(--s3); }
+.card.you { border-color: var(--you-line); background: var(--you-soft); }
+.who { display: flex; gap: var(--s3); align-items: flex-start; } .who > div { min-width: 0; flex: 1; } .who p { font-size: var(--t-sm); color: var(--dim); overflow-wrap: anywhere; }
+.face { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; font-weight: 650; background: light-dark(oklch(92.5% 0.045 var(--h)), oklch(34% 0.05 var(--h))); color: light-dark(oklch(38% 0.09 var(--h)), oklch(87% 0.07 var(--h))); }
+.h0 { --h: 20; } .h1 { --h: 65; } .h2 { --h: 110; } .h3 { --h: 160; } .h4 { --h: 205; } .h5 { --h: 250; } .h6 { --h: 295; } .h7 { --h: 340; } .face.task { background: var(--sunk); color: var(--dim); }
+.msg { margin-top: var(--s3); white-space: pre-line; overflow-wrap: anywhere; }
+.card form, .card .row { margin-top: var(--s3); }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: var(--s4); font-size: var(--t-xs); color: var(--dim); }
+.steps li { padding-top: 6px; border-top: 4px solid var(--line); } .steps .done { border-top-color: var(--go); color: var(--ink2); } .steps .now { border-top-color: var(--go); color: var(--go); font-weight: 650; animation: pulse 1.6s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.55; } }
+details summary { display: inline-flex; min-height: 28px; align-items: center; cursor: pointer; font-size: var(--t-sm); color: var(--ink2); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; } .card details { margin-top: var(--s2); }
+.log li { display: grid; grid-template-columns: 3.4rem 1fr; gap: var(--s2); padding: 3px 0; font-size: var(--t-sm); color: var(--ink2); overflow-wrap: anywhere; } .log time { color: var(--dim); }
+.list { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow: hidden; }
+.list > li { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s2) 10px var(--s4); } .list > li + li { border-top: 1px solid var(--line); }
+.list .grow { flex: 1; min-width: 0; } .list .grow > *, .list .grow h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list .grow p { font-size: var(--t-sm); color: var(--dim); }
+.list .grow p.wrap { white-space: pre-line; }
+.empty { padding: var(--s6) var(--s5); border: 1px dashed var(--edge); border-radius: var(--r); color: var(--ink2); } .empty p { margin-top: var(--s1); max-width: 52ch; color: var(--dim); } .empty .btn { margin-top: var(--s3); }
+.pipe { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); padding: var(--s2); }
+.pipe button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: var(--s2) var(--s3); border: 0; border-radius: var(--r-in); background: none; color: var(--ink2); } .pipe b { font-size: var(--t-lg); font-weight: 650; color: var(--ink); }
 
-/* the records */
-.tabs { display: flex; gap: var(--space-lg); overflow-x: auto; border-bottom: 1px solid var(--color-rule-2); scrollbar-width: none; }
-.tabs button { position: relative; min-height: 44px; padding: 0; border: 0; background: none; font-size: var(--text-md); font-weight: 500; color: var(--color-muted); white-space: nowrap; cursor: pointer; }
-.tabs button[aria-selected="true"] { color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-ink); }
-.tabs button:focus-visible { outline-offset: -2px; }
-.tabs .num { font-weight: 400; font-size: var(--text-sm); margin-left: var(--space-2xs); }
-.panel { padding-top: var(--space-md); }
-.stats { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); margin-bottom: var(--space-md); }
-.stats div { display: flex; align-items: baseline; gap: var(--space-xs); }
-.stats dt { order: 2; font-size: var(--text-sm); color: var(--color-muted); }
-.stats dd { font-variant-numeric: tabular-nums; font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
-.filters { display: grid; grid-template-columns: minmax(10rem, 1fr) 10rem 10rem; gap: var(--space-sm); margin-bottom: var(--space-sm); }
-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-th { padding: var(--space-xs) var(--space-sm); border-bottom: 1px solid var(--color-rule-2); text-align: left; font-weight: 500; color: var(--color-muted); white-space: nowrap; }
-td { padding: var(--space-sm); border-bottom: 1px solid var(--color-rule); vertical-align: top; overflow-wrap: anywhere; }
-th:first-child, td:first-child { padding-left: 0; }
-th:last-child, td:last-child { padding-right: 0; }
-th.r, td.r { text-align: right; }
-th button { min-height: 32px; padding: 0; border: 0; background: none; font-weight: 500; cursor: pointer; color: inherit; }
-th[aria-sort] button { color: var(--color-ink); }
-th[aria-sort="ascending"] button::after { content: " ↑"; }
-th[aria-sort="descending"] button::after { content: " ↓"; }
-td .name { font-weight: 600; }
-td.fit { font-size: var(--text-md); font-weight: 600; }
-td.why { color: var(--color-ink-2); min-width: 12rem; }
-td .btn { min-height: 32px; margin-block: calc(-1 * var(--space-2xs)); }
-td .field { height: 32px; margin-block: calc(-1 * var(--space-2xs)); }
-.nowrap { white-space: nowrap; }
-.empty { padding: var(--space-xl) 0; max-width: 46ch; }
-.empty p { margin-top: var(--space-xs); color: var(--color-ink-2); }
-.more { margin-top: var(--space-md); }
-details { margin-bottom: var(--space-md); }
-summary { display: inline-flex; align-items: center; min-height: 36px; font-size: var(--text-sm); font-weight: 500; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.2em; }
-td details { margin: 0; }
-td summary { min-height: 24px; font-weight: 400; color: var(--color-muted); }
-.outside { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: var(--space-sm); align-items: end; padding-top: var(--space-xs); }
-.answers { max-width: 46rem; }
-.answers form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-md); align-items: start; padding: var(--space-md) 0; border-bottom: 1px solid var(--color-rule); }
-.answers label { margin: 0; padding-top: var(--space-xs); }
-.answers .help:empty { display: none; }
-.tally { table-layout: fixed; }
-.tally th:first-child { width: 46%; }
-.chart { width: 100%; height: auto; margin: var(--space-xs) 0 var(--space-lg); }
-.chart rect { fill: var(--color-ink-2); }
-.chart line { stroke: var(--color-rule); }
-.chart text { fill: var(--color-muted); font-size: 12px; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
-.panel h2 + p { margin: var(--space-2xs) 0 var(--space-sm); max-width: 70ch; }
-.panel table + h2 { margin-top: var(--space-xl); }
-.bone { height: 14px; border-radius: var(--radius-input); background: var(--color-paper-3); margin: var(--space-md) 0; }
-.bone:nth-child(even) { max-width: 72%; }
+/* jobs */
+.bar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s4); } .bar .find { flex: 1 1 15rem; }
+.seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunk); }
+.seg button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 7px; background: none; font-size: var(--t-sm); font-weight: 500; color: var(--ink2); } .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--lift); } .seg .num { margin-left: 5px; color: var(--dim); font-weight: 400; }
+.jobs li { display: grid; grid-template-columns: 20px 38px minmax(0, 1fr) 52px 104px 104px; gap: var(--s3); align-items: center; padding: var(--s3) var(--s4); }
+.jobs li + li { border-top: 1px solid var(--line); }
+.jobs input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--go); }
+.open { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; min-width: 0; } .open p { font-size: var(--t-sm); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .open p.why { color: var(--ink2); }
+.fit { display: inline-grid; place-items: center; min-width: 40px; height: 28px; border-radius: 7px; background: var(--sunk); font-weight: 650; font-variant-numeric: tabular-nums; } .fit.good { background: var(--go-soft); color: var(--go); } .fit.none { background: none; color: var(--dim); font-weight: 400; }
+.jobs .do { text-align: right; }
+.bulk { position: sticky; bottom: var(--s4); display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--edge); border-radius: var(--r); background: var(--card); box-shadow: 0 8px 24px var(--shade); }
+.more { margin-top: var(--s4); }
 
-@media (max-width: 75rem) { .why, th.why { display: none; } }
-@media (max-width: 60rem) {
-  .bar, .notice p { padding-inline: var(--space-md); }
-  .shell { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding-inline: var(--space-md); }
-  .queue { position: static; max-height: none; }
-  .btn, .field, td .btn, td .field, summary { min-height: 44px; height: auto; }
-  .field { font-size: var(--text-md); }
+/* one job */
+dialog { width: min(620px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--card); color: var(--ink); } dialog::backdrop { background: var(--shade); }
+.sheet { padding: var(--s5); } .sheet > .row { margin: var(--s4) 0; } .sheet .x { margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) 0 0; }
+.doc { margin-top: var(--s4); font-size: var(--t-sm); line-height: 1.6; overflow-wrap: anywhere; } .doc h4 { margin: var(--s4) 0 var(--s1); font-size: var(--t-md); } .doc p { margin: var(--s1) 0; } .doc li { list-style: none; padding-left: 1.4em; text-indent: -1.4em; margin: 3px 0; }
+
+/* records */
+.panel { padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow-x: auto; } .panel + .panel, .panel + h2, details + .panel { margin-top: var(--s5); } .view > h2 { margin-bottom: var(--s3); } .view > h1 + .lead { margin: calc(-1 * var(--s3)) 0 var(--s4); max-width: 68ch; color: var(--dim); }
+table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); } th { padding: var(--s1) var(--s3) var(--s2) 0; text-align: left; font-weight: 500; color: var(--dim); } td { padding: var(--s3) var(--s3) var(--s3) 0; border-top: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; } th.r, td.r { text-align: right; } td .name { font-weight: 600; } .nowrap { white-space: nowrap; } th:last-child, td:last-child { padding-right: 0; }
+.outside { display: grid; grid-template-columns: 1fr 1fr 1.3fr auto; gap: var(--s3); align-items: end; padding: var(--s3) 0; }
+.answers form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--s4); align-items: center; padding: var(--s3) 0; } .answers form + form { border-top: 1px solid var(--line); } .answers label { margin: 0; }
+.chart { width: 100%; height: auto; } .chart rect { fill: var(--go); } .chart line { stroke: var(--line); } .chart text { fill: var(--dim); font: 12px var(--font); }
+
+@media (max-width: 70rem) { .cols { grid-template-columns: minmax(0, 1fr); } .main { padding-inline: var(--s5); } }
+@media (max-width: 52rem) {
+  .app { display: block; } .side { position: static; height: auto; gap: var(--s3); padding: var(--s4); border: 0; border-bottom: 1px solid var(--line); } .nav { display: flex; overflow-x: auto; } .nav button { gap: var(--s2); min-height: 44px; white-space: nowrap; } .facts { margin: 0; padding: var(--s2) var(--s3); display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); border: 0; } .facts p { width: 100%; margin: 0; }
+  .main { padding: var(--s4); } .btn, .field, .seg button { min-height: 44px; } .field { font-size: 1rem; }
+  .jobs li { grid-template-columns: 20px minmax(0, 1fr) auto; } .jobs .face, .jobs .st { display: none; } .jobs .do { grid-column: 2 / -1; text-align: left; } .jobs .do:empty { display: none; }
+  .outside, .answers form { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 }
-@media (max-width: 40rem) {
-  .filters { grid-template-columns: 1fr 1fr; }
-  .filters > :first-child { grid-column: 1 / -1; }
-  .outside, .answers form { grid-template-columns: minmax(0, 1fr); }
-  .answers form { gap: var(--space-2xs); }
-  .cards thead { display: none; }
-  .cards, .cards tbody { display: block; }
-  .cards tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-md); padding: var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); }
-  .cards td { display: block; padding: 0; border: 0; }
-  .cards td.wide { grid-column: 1 / -1; }
-  .cards td.do { grid-column: 1 / -1; text-align: left; }
-  .cards td.do:empty { display: none; }
-  .cards td .btn, .cards td .field { margin-block: 0; }
-  .stats { gap: var(--space-2xs) var(--space-lg); }
-}
-@media (pointer: coarse) { .btn, .field { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div id="notice" class="notice" role="status" hidden><p></p></div>
-<header class="bar">
-  <h1>job-pilot</h1>
-  <p id="session"></p>
-  <p id="auto"></p>
-</header>
-<main class="shell">
-  <section class="queue" aria-label="Apply queue">
-    <form id="add" class="add" novalidate>
-      <label for="link">Link to a job</label>
-      <div class="ask">
-        <input id="link" name="link" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://jobs.lever.co/…" aria-describedby="link-help">
-        <button class="btn primary" type="submit">Apply to this</button>
-      </div>
-      <p id="link-help" class="help" aria-live="polite"></p>
-    </form>
-    <div id="queue"></div>
-  </section>
-  <section aria-label="Your records">
-    <div class="tabs" role="tablist" id="tabs"></div>
-    <div class="panel" role="tabpanel" id="panel" tabindex="-1">
-      <div class="bone"></div><div class="bone"></div><div class="bone"></div><div class="bone"></div><div class="bone"></div><div class="bone"></div>
-    </div>
-  </section>
-</main>
-<noscript><p class="blank">This page needs JavaScript to read your job data.</p></noscript>
+<div class="app">
+  <header class="side"><p class="brand">job-pilot</p><nav class="nav" id="nav" aria-label="Pages"></nav><div class="facts" id="facts"></div></header>
+  <main class="main">
+    <div id="notice" class="notice" role="status" hidden><p></p></div>
+    <div id="view" class="view"><p class="quiet">Reading your jobs…</p></div>
+  </main>
+</div>
+<dialog id="job"></dialog>
+<noscript><p>This page needs JavaScript to read your job data.</p></noscript>
 <script nonce="__NONCE__">
 "use strict";
 // Text from job boards reaches the page only through textContent, and links only through safeUrl.
@@ -249,13 +196,12 @@ async function call(path, body) {
 
 // ---------------------------------------------------------------- view state, kept in the address
 const params = new URLSearchParams(location.search);
-const view = { tab: params.get("tab") || "jobs", q: params.get("q") || "", rating: params.get("rating") || "", status: params.get("status") || "", sort: params.get("sort") || "-fit" };
+const VIEWS = { home: "Home", jobs: "Jobs", applications: "Applications", profile: "Profile", usage: "Usage" };
+const view = { at: VIEWS[params.get("at")] ? params.get("at") : "home", q: params.get("q") || "", show: params.get("show") || "open" };
+const picked = new Set();
 let shown = 60;
-function remember() {
-  const p = new URLSearchParams(location.search);
-  for (const [k, v] of Object.entries(view)) v ? p.set(k, v) : p.delete(k);
-  history.replaceState(null, "", "?" + p);
-}
+function remember() { const p = new URLSearchParams(); for (const [k, v] of Object.entries(view)) if (v) p.set(k, v); history.replaceState(null, "", "?" + p); }
+function go(at, more = {}) { Object.assign(view, { at }, more); shown = 60; remember(); render(true); scrollTo(0, 0); }
 
 let S = null;
 const drawn = {};
@@ -263,7 +209,7 @@ const drawn = {};
 function draw(node, key, data, make) {
   const sig = JSON.stringify(data);
   if (drawn[key] === sig) return;
-  const busy = [...node.querySelectorAll("input, select")].some(i => i.dataset.keep == null && (i === document.activeElement || (i.type !== "select-one" && i.value !== i.defaultValue)));
+  const busy = [...node.querySelectorAll("input, select, textarea")].some(i => i.dataset.keep == null && (i === document.activeElement || (i.type !== "select-one" && i.value !== i.defaultValue)));
   if (busy && drawn[key] != null) return;
   const open = [...node.querySelectorAll("details[open]")].map(d => d.dataset.id);
   const at = document.activeElement && node.contains(document.activeElement) ? document.activeElement.id : "";
@@ -286,54 +232,57 @@ async function act(button, path, body, say) {
   } finally { if (button) button.disabled = false; }
 }
 
-// ---------------------------------------------------------------- top
+
+// ---------------------------------------------------------------- top and side
 let problem = "";
-function notice(text, off) { problem = text; const n = $("#notice"); n.hidden = !text; n.className = "notice" + (off ? " off" : ""); $("p", n).textContent = text; if (off && S) setTimeout(() => { problem = ""; top_(); }, 6000); }
+function notice(text, passing) { problem = text; const n = $("#notice"); n.hidden = !text; $("p", n).textContent = text; if (passing && S) setTimeout(() => { problem = ""; top_(); }, 7000); }
 function top_() {
   const p = S.permission, waiting = mine().length;
-  if (!problem) { const n = $("#notice"); n.hidden = !p; n.className = "notice"; if (p) $("p", n).textContent = p.text; }
-  $("#session").replaceChildren(S.queue.worker_alive ? "Claude is working this queue" : "No Claude session is working this queue");
-  $("#auto").replaceChildren("Auto-submit is ", el("b", {}, S.auto_submit ? "on" : "off"), S.auto_submit ? "" : ", you click submit");
-  document.title = p ? "Terminal is waiting for you" : waiting ? `(${waiting}) Job applications` : "Job applications";
+  if (!problem) { $("#notice").hidden = !p; if (p) $("#notice p").textContent = p.text; }
+  document.title = p ? "Terminal is waiting for you" : waiting ? `(${waiting}) job-pilot` : "job-pilot";
+}
+function side() {
+  const n = { home: mine().length, jobs: S.jobs.length, applications: S.applications.length, profile: S.questions.length, usage: "" };
+  draw($("#nav"), "nav", [view.at, n], () => Object.entries(VIEWS).map(([k, t]) => el("button", { type: "button", id: "nav-" + k, "aria-current": k === view.at ? "page" : null, onclick: () => go(k) }, t,
+    n[k] ? el("span", { class: "num" + (k === "home" ? " hot" : ""), "aria-label": k === "home" ? `${n[k]} need you` : null }, fmt(n[k])) : "")));
+  const P = S.policy, yes = (v, t) => el("div", {}, t, el("b", { class: v ? "on" : "" }, v ? "On" : "Off"));
+  draw($("#facts"), "facts", [P, S.queue.worker_alive], () => [el("p", {}, S.queue.worker_alive ? "Claude is connected" : "Claude is not connected"),
+    yes(P.auto_submit, "Submits for you"), yes(P.auto_consent, "Ticks consent boxes"), yes(P.auto_verify_code, "Reads email codes"),
+    P.cap != null && el("div", {}, "Left today", el("b", { class: "num" }, `${P.left_today} of ${P.cap}`))]);
 }
 
 // ---------------------------------------------------------------- queue
-const yours = e => e.orphaned || ["needs_you", "filled", "failed"].includes(e.state);
+const TASK = { find: ["Find new jobs", "Searching the boards you follow"], triage: ["Rate new jobs", "Comparing them with your profile"], run: ["Apply to the best matches", "Choosing which jobs to apply to"], ask: ["Your request", ""] };
+const yours = e => e.orphaned || ["needs_you", "filled"].includes(e.state);
 const mine = () => S.queue.entries.filter(yours);
 const STEPS = ["Added", "Rated", "Resume", "Form", "Sent"];
 const REACHED = { found: 1, triaged: 2, skipped: 2, prepared: 3, filled: 4, submitted: 5 };
-function headline(e) {
+const hue = s => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 8;
+const face = s => el("span", { class: "face " + (s == null ? "task" : "h" + hue(s)), "aria-hidden": "true" }, s == null ? "›" : (String(s).match(/[\p{L}\p{N}]/u) || ["?"])[0].toUpperCase());
+const clock = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); };
+function names(e) {
+  if (e.kind !== "job") return [e.kind === "ask" ? e.text : e.kind === "run" ? `Apply to the best ${e.count}` : TASK[e.kind][0], e.kind === "ask" ? TASK.ask[0] : ""];
   let host = e.url; try { host = new URL(e.url).hostname; } catch {}
-  return [el("h3", {}, link(e.title || host, e.url)), el("p", { class: "company" }, e.company || (e.title ? "" : "Not read yet"))];
+  return [e.title || host, e.company || "Not read yet"];
+}
+function who(e) {
+  const [t, sub] = names(e);
+  return el("div", { class: "who" }, face(e.kind === "job" ? sub : null), el("div", {}, el("h3", {}, e.kind === "job" ? link(t, e.url) : t), sub && el("p", {}, sub)));
 }
 function says(e) {
   if (e.actions.includes("not_sent")) return "Claude had reached the submit button. Check your email or the form: was this application sent?";
-  if (e.state === "filled") return "The form is filled in and waiting in its browser tab. Check it and submit, then confirm here.";
-  if (e.orphaned) return "The Claude session working on this was closed.";
-  return "";
+  if (e.actions.includes("refill")) return "This form was filled in, but the browser it was in has closed.";
+  if (e.state === "filled") return "The form is filled in and open in the browser window. Check it and submit, then confirm here.";
+  return e.orphaned ? "The Claude session working on this was closed." : "";
 }
 const ACTION = {
   sent: e => [e.actions.includes("not_sent") ? "Yes, it was sent" : "I submitted it", "sent", { sent: true }],
   not_sent: () => ["No, try again", "sent", { sent: false }],
+  refill: () => ["Fill it again", "sent", { sent: false }],
   retry: e => [e.state === "needs_you" ? "Done, carry on" : "Try again", "retry", {}],
-  prepare_anyway: () => ["Prepare it anyway", "retry", { prepare_anyway: true }],
+  prepare_anyway: () => ["Apply anyway", "retry", { prepare_anyway: true }],
 };
-function removeButton(e) {
-  let sure = false;
-  const b = el("button", { type: "button", class: "btn plain", "aria-label": `Remove ${e.title || "this link"} from the queue`, onclick: () => {
-    if (sure) return act(b, "remove", { id: e.id });
-    sure = true; b.textContent = "Really remove?"; b.removeAttribute("aria-label");
-    setTimeout(() => { sure = false; b.textContent = "Remove"; }, 4000);
-  } }, "Remove");
-  return b;
-}
-function actions(e) {
-  return el("div", { class: "row" }, e.actions.filter(a => ACTION[a]).map((a, i) => {
-    const [text, path, body] = ACTION[a](e);
-    const b = el("button", { type: "button", class: "btn", onclick: () => act(b, path, { id: e.id, ...body }) }, text);
-    return b;
-  }), e.actions.includes("remove") && removeButton(e));
-}
+const removeButton = (e, text = "Remove") => { const b = el("button", { type: "button", class: "btn plain", "aria-label": `${text}: ${names(e)[0]}`, onclick: () => act(b, "remove", { id: e.id }) }, text); return b; };
 function answerForm(key, text, kind, entry) {
   const id = `${entry || "a"}-${key}`.replace(/[^\w-]/g, "-");
   const help = el("p", { class: "help", id: id + "-h", "aria-live": "polite" });
@@ -349,70 +298,134 @@ function answerForm(key, text, kind, entry) {
     if (!await act(b, "answer", { key, value, entry }, bad)) input.defaultValue = "";
   } }, el("label", { htmlFor: id }, text), el("div", {}, el("div", { class: "ask" }, input, b), help));
 }
-function item(e) {
+function replyForm(e, label = "Reply to Claude") {
+  const id = "r-" + e.id, help = el("p", { class: "help bad", "aria-live": "polite" }), i = el("input", { class: "field", id, type: "text", autocomplete: "off", placeholder: label }), b = el("button", { class: "btn", type: "submit" }, "Send");
+  return el("form", { novalidate: true, onsubmit: ev => { ev.preventDefault(); if (!i.value.trim()) return i.focus(); act(b, "reply", { id: e.id, text: i.value }, m => { help.textContent = m; }); } }, el("label", { htmlFor: id, class: "visually-hidden" }, label), el("div", { class: "ask" }, i, b), help);
+}
+const log = e => e.log.length > 1 && el("details", { "data-id": "log-" + e.id }, el("summary", {}, "What happened"), el("ul", { class: "log" }, e.log.map(l => el("li", {}, el("time", { class: "num" }, clock(l.at)), el("span", {}, l.text)))));
+function needs(e) {
   const first = says(e), kinds = Object.fromEntries(S.questions.map(q => [q.key, q.kind]));
-  return el("li", { class: "item" }, headline(e), first && el("p", { class: "msg" }, first), e.message && el("p", { class: "msg" }, e.message),
-    Object.entries(e.questions).map(([k, t]) => answerForm(k, t, kinds[k], e.id)), actions(e));
+  const main = e.actions.filter(a => ACTION[a]).map((a, i) => { const [text, path, body] = ACTION[a](e), b = el("button", { type: "button", class: "btn" + (i ? "" : " go"), onclick: () => act(b, path, { id: e.id, ...body }) }, text); return b; });
+  const choices = e.choices.map(c => { const b = el("button", { type: "button", class: "btn", onclick: () => act(b, "reply", { id: e.id, text: c }) }, c); return b; });
+  return el("li", { class: "card you" }, who(e), first && el("p", { class: "msg" }, first), e.message && el("p", { class: "msg" }, e.message),
+    Object.entries(e.questions).map(([k, t]) => answerForm(k, t, kinds[k], e.id)), choices.length > 0 && el("div", { class: "row" }, choices),
+    e.actions.includes("reply") && !Object.keys(e.questions).length && replyForm(e), el("div", { class: "row" }, main, e.job_id && el("button", { type: "button", class: "btn", onclick: () => details(e.job_id) }, "Details"), e.actions.includes("remove") && removeButton(e)), log(e));
 }
 function working(e) {
   const status = S.jobs.find(j => j.job_id === e.job_id)?.status, at = e.state === "submitting" ? 4 : REACHED[status] || 0;
-  return el("li", { class: "item" }, headline(e),
-    el("ol", { class: "steps", "aria-label": "Progress" }, STEPS.map((s, i) => el("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, s))),
-    S.permission && el("p", { class: "msg" }, "Needs permission: answer in the terminal."),
-    e.message && el("p", { class: "msg" }, e.message));
+  return el("li", { class: "card" }, who(e), e.kind === "job" && el("ol", { class: "steps", "aria-label": "Progress" }, STEPS.map((s, i) => el("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, s))),
+    el("p", { class: "msg" }, S.permission ? "Needs permission: answer in the terminal." : e.message || TASK[e.kind]?.[1] || "Starting"), log(e));
 }
-function queue() {
-  const E = S.queue.entries, m = mine(), w = E.filter(e => !yours(e) && ["working", "submitting"].includes(e.state)), q = E.filter(e => e.state === "queued"), d = E.filter(e => e.state === "submitted").reverse();
-  const group = (name, list, make, cls = "") => list.length > 0 && el("section", { class: "group " + cls }, el("h2", {}, name, el("span", { class: "num" }, list.length)), el("ul", {}, list.map(make)));
-  const line = e => el("li", { class: "upnext" }, el("p", {}, link(e.title || e.url, e.url), e.company && el("span", { class: "quiet" }, " at " + e.company)), removeButton(e));
-  return [group("Needs you", m, item, "yours"), group("Working on it", w, working), group("Up next", q, line), group("Sent", d.slice(0, 5), line),
-    !E.length && el("p", { class: "blank" }, "Nothing queued. Paste a link above, or choose Apply beside a job."),
-    q.length > 0 && !S.queue.worker_alive && el("p", { class: "blank" }, "These start once you run /job-pilot:job-search dashboard in Claude Code.")];
+function line(e) {
+  const [t, sub] = names(e), bad = e.state === "failed", said = ["failed", "done", "parked"].includes(e.state) ? e.message : "";
+  return el("li", {}, face(e.kind === "job" ? sub : null), el("div", { class: "grow" }, e.job_id ? el("button", { type: "button", class: "open", onclick: () => details(e.job_id) }, el("h3", {}, t)) : el("h3", {}, t), el("p", { class: said ? "wrap" : "" }, [e.kind === "job" && sub, said].filter(Boolean).join(": ") || (bad ? "Could not be done" : "")),
+    e.kind === "ask" && e.state === "done" && el("details", { "data-id": "more-" + e.id }, el("summary", {}, "Reply"), replyForm(e))),
+    e.actions.includes("retry") && (() => { const b = el("button", { type: "button", class: "btn", onclick: () => act(b, "retry", { id: e.id }) }, "Try again"); return b; })(), e.actions.includes("remove") && removeButton(e, ["queued", "parked"].includes(e.state) ? "Cancel" : "Clear"));
+}
+function feed() {
+  const E = S.queue.entries, by = f => E.filter(f), w = by(e => !yours(e) && ["working", "submitting"].includes(e.state)), q = by(e => ["queued", "parked"].includes(e.state));
+  const ended = s => by(e => s.includes(e.state)).sort((a, b) => a.updated < b.updated ? 1 : -1), sent = ended(["submitted"]), other = ended(["done", "failed"]);
+  const group = (name, list, make, cls) => list.length > 0 && el("section", { class: "group" }, el("h2", {}, name, el("span", { class: "num" }, list.length)), el("ul", { class: cls }, list.map(make)));
+  return [group("Needs you", mine(), needs), group("Working on it", w, working), group("Up next", q, line, "list"), group("Sent", sent.slice(0, 5), line, "list"), group("Finished", other.slice(0, 8), line, "list"),
+    !E.length && el("div", { class: "empty" }, el("h2", {}, "Nothing running"), el("p", {}, "Find new jobs, apply to your best matches, or paste a link above. Progress shows up here."))];
+}
+const rated = j => j.fit_score !== "" && +j.fit_score >= 65;
+function aside() {
+  const n = f => S.jobs.filter(f).length, rows = [["Not rated yet", n(j => j.status === "found"), "jobs", "new"], ["Good matches", S.best.length, "jobs", "good"], ["Applied", S.applications.length, "applications"], ["Interviews", n(j => j.status === "interview"), "applications"], ["Offers", n(j => j.status === "offer"), "applications"]];
+  const best = S.best.slice(0, 5).map(id => S.jobs.find(j => j.job_id === id)).filter(Boolean);
+  return [el("section", {}, el("h2", {}, "Your search"), el("div", { class: "pipe" }, rows.map(([t, v, at, show]) => el("button", { type: "button", onclick: () => go(at, show ? { show, q: "" } : {}) }, t, el("b", { class: "num" }, fmt(v)))))),
+    best.length > 0 && el("section", {}, el("h2", {}, "Best matches"), el("ul", { class: "list" }, best.map(j => el("li", {}, el("span", { class: "fit good" }, j.fit_score), el("div", { class: "grow" }, el("button", { type: "button", class: "open", onclick: () => details(j.job_id) }, el("h3", {}, j.title), el("p", {}, j.company))), applyButton(j)))))];
+}
+function quick() {
+  const busy = k => S.queue.entries.some(e => e.kind === k && ["queued", "working", "needs_you"].includes(e.state)), unrated = S.jobs.filter(j => j.status === "found").length;
+  const b = (k, text, body = () => ({})) => { const x = el("button", { type: "button", class: "btn", disabled: busy(k), onclick: () => act(x, "task", { kind: k, ...body() }, said) }, busy(k) ? text + ": queued" : text); return x; };
+  const count = el("select", { class: "field", "aria-label": "How many", "data-keep": true }, [1, 3, 5, 10, 20].map(v => el("option", { value: v, selected: v === 5 }, v)));
+  return [el("span", { class: "best" }, b("run", "Apply to the best", () => ({ count: +count.value })), count), b("find", "Find new jobs"), unrated > 0 && b("triage", `Rate ${fmt(unrated)} new job${unrated > 1 ? "s" : ""}`)];
+}
+function said(m) { const h = $("#cmd-help"); h.textContent = m; h.className = "help bad"; }
+function command() {
+  const t = el("textarea", { id: "cmd", rows: 1, placeholder: "Paste job links, or tell Claude what to do", "aria-describedby": "cmd-help", "data-keep": true, onkeydown: ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); f.requestSubmit(); } } }), b = el("button", { class: "btn go", type: "submit" }, "Send");
+  const f = el("form", { class: "box", novalidate: true, onsubmit: async ev => {
+    ev.preventDefault();
+    const text = t.value.trim(), parts = text.split(/\s+/), links = parts.every(p => /^https?:\/\//i.test(p));
+    said(""); if (!text) return t.focus();
+    if (!links) { if (await act(b, "task", { kind: "ask", text }, said)) t.value = ""; return; }
+    const left = []; let why = "";
+    for (const url of parts) await act(b, "add", { url }, m => { if (m) { left.push(url); why = m; } });
+    t.value = left.join("\n"); said(why);
+  } }, el("label", { htmlFor: "cmd", class: "visually-hidden" }, "Paste job links, or tell Claude what to do"), t, b);
+  return el("section", { class: "cmd", "aria-label": "Ask Claude" }, f, el("p", { id: "cmd-help", class: "help", "aria-live": "polite" }), el("div", { class: "row quick", id: "quick" }));
+}
+
+// ---------------------------------------------------------------- jobs
+const STATUS = { found: "Not rated", triaged: "Rated", prepared: "Resume ready", filled: "Form filled", submitted: "Applied", skipped: "Skipped", rejected: "Rejected", interview: "Interview", offer: "Offer" };
+const APPLIED = ["submitted", "interview", "rejected", "offer"];
+const SHOW = { open: ["Open", j => !APPLIED.includes(j.status) && j.status !== "skipped"], good: ["Good matches", j => j.verdict === "apply" && !APPLIED.includes(j.status) && j.status !== "skipped"], stretch: ["Stretch", j => j.verdict === "stretch" && !APPLIED.includes(j.status) && j.status !== "skipped"], new: ["Not rated", j => j.status === "found"], skipped: ["Skipped", j => j.status === "skipped"], all: ["All", () => true] };
+if (!SHOW[view.show]) view.show = "open";
+const inQueue = id => S.queue.entries.find(e => e.job_id === id && !["submitted", "failed", "done"].includes(e.state));
+function applyButton(j) {
+  if (APPLIED.includes(j.status)) return null;
+  if (inQueue(j.job_id)) return el("span", { class: "quiet small" }, "In the queue");
+  const b = el("button", { type: "button", class: "btn", "aria-label": `Apply to ${j.title} at ${j.company}`, onclick: () => act(b, "apply", { job_id: j.job_id }) }, "Apply"); return b;
+}
+function jobRows() {
+  const q = view.q.trim().toLowerCase();
+  return S.jobs.filter(j => SHOW[view.show][1](j) && (!q || `${j.company} ${j.title} ${j.location}`.toLowerCase().includes(q))).sort((a, b) => (b.fit_score === "" ? -1 : +b.fit_score) - (a.fit_score === "" ? -1 : +a.fit_score));
+}
+function jobList() {
+  const rows = jobRows();
+  if (!rows.length) return [el("div", { class: "empty" }, el("h2", {}, S.jobs.length ? "No jobs here" : "No jobs yet"), el("p", {}, S.jobs.length ? "Nothing fits this filter and search." : "Find new jobs from the companies you follow, or paste a link on the home page."), el("button", { type: "button", class: "btn", onclick: () => S.jobs.length ? go("jobs", { q: "", show: "all" }) : go("home") }, S.jobs.length ? "Show all jobs" : "Go to home"))];
+  return [el("ul", { class: "list jobs" }, rows.slice(0, shown).map(j => {
+    const can = !APPLIED.includes(j.status) && !inQueue(j.job_id);
+    if (!can) picked.delete(j.job_id);
+    return el("li", {}, el("input", { type: "checkbox", "data-keep": true, disabled: !can, checked: picked.has(j.job_id), "aria-label": `Select ${j.title} at ${j.company}`, onchange: ev => { ev.target.checked ? picked.add(j.job_id) : picked.delete(j.job_id); bulk(); } }), face(j.company),
+      el("button", { type: "button", class: "open", onclick: () => details(j.job_id) }, el("h3", {}, j.title), el("p", {}, [j.company, j.location].filter(Boolean).join(", ")), j.notes && el("p", { class: "why" }, j.notes)),
+      el("span", { class: "fit" + (j.fit_score === "" ? " none" : rated(j) ? " good" : ""), "aria-label": j.fit_score === "" ? "Not rated" : `Fit ${j.fit_score} of 100` }, j.fit_score === "" ? "" : j.fit_score), el("span", { class: "st quiet small" }, STATUS[j.status] || j.status), el("div", { class: "do" }, applyButton(j)));
+  })), rows.length > shown && el("button", { type: "button", class: "btn more", onclick: () => { shown += 100; render(true); } }, `Show more (${fmt(rows.length - shown)} left)`)];
+}
+function bulk() {
+  const b = $("#bulk"); if (!b) return;
+  b.hidden = !picked.size;
+  const apply = el("button", { type: "button", class: "btn go", onclick: async () => { const ids = [...picked]; picked.clear(); for (const job_id of ids) await act(apply, "apply", { job_id }); render(true); } }, `Apply to ${picked.size}`);
+  b.replaceChildren(el("span", {}, `${picked.size} selected`), el("div", { class: "row" }, el("button", { type: "button", class: "btn plain", onclick: () => { picked.clear(); render(true); } }, "Clear"), apply));
+}
+function jobs() {
+  return [el("h1", {}, "Jobs"), el("div", { class: "bar" }, el("div", { class: "find" }, el("label", { htmlFor: "q", class: "visually-hidden" }, "Search jobs"), el("input", { id: "q", class: "field", type: "search", "data-keep": true, value: view.q, placeholder: "Search company, role or place", autocomplete: "off", oninput: ev => { view.q = ev.target.value; shown = 60; remember(); $("#rows").replaceChildren(...jobList().filter(Boolean)); } })),
+    el("div", { class: "seg", role: "group", "aria-label": "Show" }, Object.entries(SHOW).map(([k, [t, f]]) => el("button", { type: "button", id: "show-" + k, "aria-pressed": String(view.show === k), onclick: () => go("jobs", { show: k }) }, t, el("span", { class: "num" }, fmt(S.jobs.filter(f).length)))))),
+    el("div", { id: "rows" }, jobList()), el("div", { id: "bulk", class: "bulk", hidden: true })];
+}
+
+// ---------------------------------------------------------------- one job: its rating, answers and posting
+function prose(text) {                                   // just enough Markdown to read these files; text stays text
+  const out = []; let table = null; const clean = s => s.replace(/\*\*|`/g, "");
+  for (const raw of text.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    const l = raw.trim(), cells = /^\|.*\|$/.test(l) && l.slice(1, -1).split("|").map(c => clean(c.trim()));
+    if (cells) { if (cells.every(c => /^:?-*:?$/.test(c))) continue; if (!table) out.push(table = el("table", {})); table.append(el("tr", {}, cells.map(c => el("td", {}, c)))); continue; }
+    table = null; let m;
+    if (!l || /^-{3,}$/.test(l)) continue;
+    if ((m = l.match(/^#+\s+(.*)/))) out.push(el("h4", {}, clean(m[1])));
+    else if ((m = l.match(/^[-*]\s+(?:\[( |x)\]\s+)?(.*)/i))) out.push(el("li", {}, (m[1] == null ? "•" : m[1] === " " ? "✗" : "✓") + " " + clean(m[2])));
+    else out.push(el("p", {}, clean(l)));
+  }
+  return out;
+}
+async function details(job_id) {
+  const d = $("#job"), j = S.jobs.find(x => x.job_id === job_id); if (!j) return;
+  let data; try { data = await call("job", { job_id }); } catch (e) { return notice(e.message, true); }
+  const tabs = [["triage", "Rating"], ["answers", "Form answers"], ["posting", "Job posting"]].filter(([k]) => data.docs[k]), doc = el("div", { class: "doc" }), help = el("p", { class: "help bad", "aria-live": "polite" });
+  const show = k => { doc.replaceChildren(...prose(data.docs[k])); for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.k === k)); };
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "File" }, tabs.map(([k, t]) => el("button", { type: "button", "data-k": k, onclick: () => show(k) }, t)));
+  const pdf = data.resume && el("button", { type: "button", class: "btn", onclick: () => act(pdf, "resume", { job_id }, m => { help.textContent = m; }) }, "Open the resume"), apply = applyButton(j);
+  if (apply?.tagName === "BUTTON") { apply.classList.add("go"); apply.addEventListener("click", () => d.close()); }
+  d.setAttribute("aria-label", `${j.title} at ${j.company}`);
+  d.replaceChildren(el("div", { class: "sheet" }, el("div", { class: "who" }, face(j.company), el("div", {}, el("h2", {}, j.title), el("p", {}, [j.company, j.location].filter(Boolean).join(", "))), j.fit_score !== "" && el("span", { class: "fit" + (rated(j) ? " good" : "") }, j.fit_score), el("button", { type: "button", class: "btn plain x", onclick: () => d.close() }, "Close")),
+    el("div", { class: "row" }, apply, pdf, safeUrl(j.url) && link("See the posting", j.url, "btn")), help, j.notes && el("p", {}, j.notes), tabs.length ? [el("div", { class: "row" }, seg), doc] : el("p", { class: "quiet" }, "No files for this job yet. They appear once Claude has rated it.")));
+  if (tabs.length) show(tabs[0][0]);
+  d.showModal(); d.scrollTop = 0;
 }
 
 // ---------------------------------------------------------------- records
-const RATING = { apply: "Apply", stretch: "Stretch", skip: "Skip", "": "Not rated" };
-const STATUS = { found: "New", triaged: "Rated", prepared: "Resume ready", filled: "Form filled", submitted: "Applied", skipped: "Skipped", rejected: "Rejected", interview: "Interview", offer: "Offer" };
-const APPLIED = ["submitted", "interview", "rejected", "offer"];
-function pick(id, label, value, options, onchange) {
-  return el("div", {}, el("label", { htmlFor: id, class: "visually-hidden" }, label), el("select", { id, class: "field", "data-keep": true, onchange: ev => onchange(ev.target.value) }, options.map(([v, t]) => el("option", { value: v, selected: v === value }, t))));
-}
-function jobRows() {
-  const q = view.q.trim().toLowerCase(), desc = view.sort[0] === "-", by = view.sort.replace("-", "");
-  const val = { fit: j => j.fit_score === "" ? -1 : +j.fit_score, role: j => (j.company + j.title).toLowerCase(), found: j => j.found_date, rating: j => ["apply", "stretch", "skip", ""].indexOf(j.verdict), status: j => Object.keys(STATUS).indexOf(j.status) }[by] || (j => j.company);
-  return S.jobs.filter(j => (!q || `${j.company} ${j.title} ${j.location}`.toLowerCase().includes(q)) && (!view.rating || (j.verdict || "none") === view.rating) && (!view.status || j.status === view.status))
-    .sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); });
-}
-function setView(k, v) { view[k] = v; shown = 60; remember(); panel(true); }
-function head(cols) {
-  return el("thead", {}, el("tr", {}, cols.map(([text, key, cls, first]) => {
-    const on = key && view.sort.replace("-", "") === key, desc = view.sort[0] === "-";
-    return el("th", { scope: "col", class: cls, "aria-sort": on ? (desc ? "descending" : "ascending") : null },
-      key ? el("button", { type: "button", id: "sort-" + key, onclick: () => setView("sort", on ? (desc ? key : "-" + key) : (first || "") + key) }, text) : text);
-  })));
-}
-function jobsTable() {
-  const rows = jobRows(), open = new Map(S.queue.entries.filter(e => !["submitted", "failed"].includes(e.state)).map(e => [e.job_id, e]));
-  if (!rows.length) return [el("div", { class: "empty" }, el("h2", {}, "No jobs match"), el("p", {}, "Nothing in your list fits these filters."), el("button", { type: "button", class: "btn more", onclick: () => { Object.assign(view, { q: "", rating: "", status: "" }); $("#q").value = ""; setView("q", ""); } }, "Clear the filters"))];
-  return [el("table", { class: "cards" }, head([["Role", "role"], ["Fit", "fit", "r", "-"], ["Rating", "rating"], ["Status", "status"], ["Why", "", "why"], ["", ""]]),
-    el("tbody", {}, rows.slice(0, shown).map(j => {
-      const b = el("button", { type: "button", class: "btn", "aria-label": `Apply to ${j.title} at ${j.company}`, onclick: () => act(b, "apply", { job_id: j.job_id }) }, "Apply");
-      return el("tr", {}, el("td", {}, link(j.title, j.url, "name"), el("div", { class: "quiet" }, [j.company, j.location].filter(Boolean).join(", "))),
-        el("td", { class: "fit r num", "aria-label": j.fit_score === "" ? "Not rated" : `Fit ${j.fit_score} of 100` }, j.fit_score), el("td", { class: "nowrap" }, RATING[j.verdict] ?? j.verdict), el("td", { class: "nowrap" }, STATUS[j.status] || j.status),
-        el("td", { class: "why wide" }, j.notes), el("td", { class: "r do nowrap" }, APPLIED.includes(j.status) ? null : open.has(j.job_id) ? el("span", { class: "quiet" }, "In the queue") : b));
-    }))),
-    rows.length > shown && el("button", { type: "button", class: "btn more", onclick: () => { shown += 100; panel(true); } }, `Show more (${fmt(rows.length - shown)} left)`)];
-}
-function jobs() {
-  if (!S.jobs.length) return [el("div", { class: "empty" }, el("h2", {}, "No jobs yet"), el("p", {}, "Paste a link on this page, or run /job-pilot:job-search find in Claude Code to fetch postings from the companies you watch."))];
-  const n = f => S.jobs.filter(f).length, c = [["found", n(() => 1)], ["rated", n(j => j.verdict)], ["applied", S.applications.length], ["interview", n(j => j.status === "interview")], ["offer", n(j => j.status === "offer")]];
-  return [el("dl", { class: "stats" }, c.map(([t, v]) => el("div", {}, el("dt", {}, v !== 1 && /^(interview|offer)$/.test(t) ? t + "s" : t), el("dd", { class: "num" }, fmt(v))))),
-    el("div", { class: "filters" },
-      el("div", {}, el("label", { htmlFor: "q", class: "visually-hidden" }, "Search jobs"), el("input", { id: "q", class: "field", type: "search", "data-keep": true, value: view.q, placeholder: "Company, role or place", autocomplete: "off", oninput: ev => { view.q = ev.target.value; shown = 60; remember(); $("#rows").replaceChildren(...jobsTable().filter(Boolean)); } })),
-      pick("f-rating", "Rating", view.rating, [["", "Any rating"], ["apply", "Apply"], ["stretch", "Stretch"], ["skip", "Skip"], ["none", "Not rated"]], v => setView("rating", v)),
-      pick("f-status", "Status", view.status, [["", "Any status"], ...Object.entries(STATUS)], v => setView("status", v))),
-    el("div", { id: "rows" }, jobsTable())];
-}
+function head(cols) { return el("thead", {}, el("tr", {}, cols.map(([t]) => el("th", { scope: "col" }, t)))); }
 function applications() {
   const help = el("p", { class: "help", id: "out-h", "aria-live": "polite" });
   const f = (id, label, type = "text", req = true) => el("div", {}, el("label", { htmlFor: id }, label), el("input", { id, name: id, class: "field", type, autocomplete: "off", "aria-required": String(req), "aria-describedby": "out-h" }));
@@ -427,8 +440,8 @@ function applications() {
       form.reset();
       if (!await act(save, "log", body, say)) for (const [k, x] of [["company", body.company], ["role", body.title], ["posting", body.url]]) form.elements[k].value = x;
     } }, el("div", { class: "outside" }, f("company", "Company"), f("role", "Role"), f("posting", "Link (optional)", "url", false), save), help));
-  if (!S.applications.length) return [outside, el("div", { class: "empty" }, el("h2", {}, "No applications yet"), el("p", {}, "They appear here once one is submitted, with the date and what came of it."))];
-  return [outside, el("table", { class: "cards" }, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
+  if (!S.applications.length) return [el("h1", {}, "Applications"), outside, el("div", { class: "empty" }, el("h2", {}, "No applications yet"), el("p", {}, "They appear here once one is submitted, with the date and what came of it."))];
+  return [el("h1", {}, "Applications"), outside, el("div", { class: "panel" }, el("table", {}, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
     const sel = el("select", { id: "o-" + a.job_id, class: "field", "aria-label": `Outcome at ${a.company}`, onchange: () => act(sel, "outcome", { job_id: a.job_id, status: sel.value }) },
       [["submitted", "Waiting"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"]].map(([v, t]) => el("option", { value: v, selected: v === a.status }, t)));
     const note = el("input", { id: "n-" + a.job_id, class: "field", type: "text", value: a.note, autocomplete: "off", "aria-label": `Note on ${a.company}`, onchange: () => { const v = note.value; note.defaultValue = v; act(null, "outcome", { job_id: a.job_id, note: v }); } });
@@ -436,12 +449,11 @@ function applications() {
     return el("tr", {}, el("td", {}, link(a.title, a.url, "name"), el("div", { class: "quiet" }, a.company),
       a.history.length > 1 && el("details", { "data-id": a.job_id }, el("summary", {}, "History"), el("ul", { class: "quiet" }, a.history.map(h => el("li", {}, `${day(h.date)}: ${STATUS[h.status] || h.status}`))))),
       el("td", { class: "nowrap num" }, day(a.date)), el("td", { class: "wide" }, sel), el("td", { class: "wide" }, note));
-  })))];
+  }))))];
 }
-function answers() {
-  if (!S.questions.length) return [el("div", { class: "empty" }, el("h2", {}, "Nothing to answer"), el("p", {}, "When a form asks something your profile doesn’t say, the question shows up here."))];
-  return [el("h2", {}, "Answers your profile is missing"), el("p", { class: "quiet small" }, "Forms often ask these. Saved to facts.yaml on this computer, and never asked again. Leave any you would rather decide per job."),
-    el("div", { class: "answers" }, S.questions.map(q => answerForm(q.key, q.label, q.kind)))];
+function profile() {
+  if (!S.questions.length) return [el("h1", {}, "Profile"), el("div", { class: "empty" }, el("h2", {}, "Nothing to answer"), el("p", {}, "When a form asks something your profile doesn’t say, the question shows up here."))];
+  return [el("h1", {}, "Profile"), el("p", { class: "lead" }, "Forms often ask these. Answer them now and those applications won’t stop to ask you. Leave any you would rather decide per job."), el("div", { class: "panel answers" }, S.questions.map(q => answerForm(q.key, q.label, q.kind)))];
 }
 const fresh = t => t.input + t.output + t.cache_write;
 function chart(days) {
@@ -457,56 +469,50 @@ function chart(days) {
   });
   return svg;
 }
-function tokens() {
+function tokenParts() {
   const t = S.tokens;
   if (!t.available) return [el("div", { class: "empty" }, el("h2", {}, "Token use is not available"), el("p", {}, t.reason || "Claude Code’s session logs could not be read. Everything else on this page still works."))];
   if (t.loading) return [el("p", { class: "quiet" }, "Reading Claude Code’s session logs…")];
   if (!t.days.length) return [el("div", { class: "empty" }, el("h2", {}, "No token use yet"), el("p", {}, "It shows here after the first job-pilot run in Claude Code."))];
-  const table = (first, list, name) => el("table", { class: "tally" }, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, first), ["New", "Output", "Re-read"].map(h => el("th", { scope: "col", class: "r" }, h)))),
+  const table = (first, list, name) => el("table", {}, el("thead", {}, el("tr", {}, el("th", { scope: "col" }, first), ["New", "Output", "Re-read"].map(h => el("th", { scope: "col", class: "r" }, h)))),
     el("tbody", {}, list.map(x => el("tr", {}, el("td", {}, name(x)), [fresh(x), x.output, x.cache_read].map(v => el("td", { class: "r num", title: fmt(v) }, compact(v)))))));
-  return [el("h2", {}, "New tokens per day"), el("p", { class: "quiet small" }, "Only job-pilot work, and approximate. New counts input, output and cache writes. Re-read is earlier chat Claude goes over again, which costs far less; a separate session for this page keeps it low."),
-    chart(t.days.slice(-30)), table("Work", t.work, x => x.company ? [el("span", { class: "name" }, x.title), el("div", { class: "quiet" }, x.company)] : el("span", { class: "name" }, words(x.name))),
-    el("h2", {}, "By day"), el("p"), table("Day", [...t.days].reverse(), x => day(x.date))];
+  return [el("p", { class: "lead" }, "Only job-pilot work, and approximate. New counts input, output and cache writes. Re-read is earlier chat Claude goes over again, which costs far less; a separate session for this page keeps it low."),
+    el("div", { class: "panel" }, chart(t.days.slice(-30))), el("h2", {}, "By job"), el("div", { class: "panel" }, table("Work", t.work, x => x.company ? [el("span", { class: "name" }, x.title), el("div", { class: "quiet" }, x.company)] : el("span", { class: "name" }, words(x.name)))),
+    el("h2", {}, "By day"), el("div", { class: "panel" }, table("Day", [...t.days].reverse(), x => day(x.date)))];
 }
-const TABS = { jobs: ["Jobs", jobs, () => S.jobs.length, () => [S.jobs, S.applications.length, S.queue.entries.map(e => [e.job_id, e.state])]],
-  applications: ["Applications", applications, () => S.applications.length, () => S.applications],
-  answers: ["Answers", answers, () => S.questions.length, () => S.questions],
-  tokens: ["Tokens", tokens, () => "", () => S.tokens] };
-if (!TABS[view.tab]) view.tab = "jobs";
-function tabs() {
-  const go = k => { view.tab = k; remember(); tabs(); panel(true); $("#tab-" + k).focus(); };
-  const keys = Object.keys(TABS);
-  $("#tabs").replaceChildren(...keys.map((k, i) => el("button", { type: "button", role: "tab", id: "tab-" + k, "aria-selected": String(k === view.tab), "aria-controls": "panel", tabIndex: k === view.tab ? 0 : -1, onclick: () => go(k),
-    onkeydown: ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (d) go(keys[(i + d + keys.length) % keys.length]); } }, TABS[k][0], el("span", { class: "num" }, fmtCount(TABS[k][2]())))));
-  $("#panel").setAttribute("aria-labelledby", "tab-" + view.tab);
-}
-const fmtCount = n => n === "" ? "" : fmt(n);
-function panel(force) { if (force) drawn.panel = null; const [, make, , data] = TABS[view.tab]; draw($("#panel"), "panel", [view.tab, data()], make); }
+const usage = () => [el("h1", {}, "Usage"), ...tokenParts()];
 
 // ---------------------------------------------------------------- loop
+const DATA = { jobs: () => [S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], applications: () => S.applications, profile: () => S.questions, usage: () => S.tokens };
+function render(force) {
+  if (!S) return;
+  top_(); side();
+  const v = $("#view");
+  if (view.at === "home") {
+    if (!$("#feed")) { v.replaceChildren(command(), el("div", { class: "cols" }, el("div", { id: "feed" }), el("div", { id: "aside", class: "aside" }))); for (const k of ["feed", "aside", "quick", "view"]) delete drawn[k]; }
+    draw($("#quick"), "quick", [S.queue.entries.map(e => [e.kind, e.state]), S.jobs.filter(j => j.status === "found").length], quick);
+    draw($("#feed"), "feed", [S.queue, S.permission, S.questions, S.jobs.map(j => j.status)], feed);
+    draw($("#aside"), "aside", [S.best, S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], aside);
+    return;
+  }
+  if (force) delete drawn.view;
+  draw(v, "view", [view.at, DATA[view.at]()], { jobs, applications, profile, usage }[view.at]);
+  if (view.at === "jobs") bulk();
+}
 let lost = false;
 async function refresh() {
   try { S = await call("state"); } catch (e) {
     lost = true;
-    notice(e.status === 403 ? "This link has expired. Run /job-pilot:job-search dashboard again for a new one." : e.status ? e.message : "Claude Code has closed, so this page stopped updating. Your data is safe. Run /job-pilot:job-search dashboard to reopen it.", false);
-    if (!S) $("#panel").replaceChildren(el("div", { class: "empty" }, el("h2", {}, "Can’t read your jobs"), el("p", {}, "See the message at the top of the page.")));
+    notice(e.status === 403 ? "This link has expired. Run /job-pilot:job-search dashboard again for a new one." : e.status ? e.message : "Claude Code has closed, so this page stopped updating. Your data is safe. Run /job-pilot:job-search dashboard to reopen it.");
+    if (!S) $("#view").replaceChildren(el("div", { class: "empty" }, el("h2", {}, "Can’t read your jobs"), el("p", {}, "See the message at the top of the page.")));
     return;
   }
   if (lost) { lost = false; problem = ""; }
-  const counts = Object.values(TABS).map(t => t[2]());
-  top_();
-  draw($("#queue"), "queue", [S.queue, S.permission, S.questions, S.jobs.map(j => j.status)], queue);
-  if (drawn.tabs !== counts + view.tab && !$("#tabs").contains(document.activeElement)) { tabs(); drawn.tabs = counts + view.tab; }
-  panel();
+  render();
 }
-$("#add").addEventListener("submit", async ev => {
-  ev.preventDefault();
-  const i = $("#link"), h = $("#link-help"), say = (m, bad) => { h.textContent = m; h.className = "help" + (bad ? " bad" : ""); i.setAttribute("aria-invalid", String(!!bad)); if (bad) i.focus(); };
-  if (!i.value.trim()) return say("Paste the link to a job posting first.", true);
-  if (await act(ev.submitter, "add", { url: i.value.trim() }, m => m && say(m, true))) { i.value = ""; say("Added to the queue."); setTimeout(() => say(""), 4000); }
-});
 (async function loop() { if (!document.hidden) await refresh(); setTimeout(loop, 3000); })();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+$("#job").addEventListener("click", ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
 </script>
 </body>
 </html>

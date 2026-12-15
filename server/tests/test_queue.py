@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -110,7 +111,7 @@ def test_sent_logs_once_and_sets_the_status(jobs):
     i = queue.add(job_id=JOB)[0]["id"]
     queue.next_entry()
     queue.update(i, "filled")
-    assert entry(i)["actions"] == ["sent", "remove"]
+    assert entry(i)["actions"] == ["sent", "reply", "remove"]
     queue.sent(i, True)
     assert tracker.get_row(JOB)["status"] == "submitted"
     assert gate.is_logged(gate.logged_entries({}), JOB)
@@ -146,7 +147,7 @@ def test_skip_offers_prepare_anyway(jobs):
     queue.next_entry()
     tracker.update(JOB, {"verdict": "skip"})
     queue.update(i, "needs_you", "Asks for 8 years")
-    assert entry(i)["actions"] == ["prepare_anyway", "remove"]
+    assert entry(i)["actions"] == ["prepare_anyway", "reply", "remove"]
     queue.retry(i, prepare_anyway=True)
     assert queue.next_entry()["prepare_anyway"] is True
     assert tracker.get_row(JOB)["verdict"] == "skip"                     # so submit_check still blocks it
@@ -185,3 +186,142 @@ def test_tools(jobs):
     assert "needs_you" in server.queue_update(i, state="needs_you", message="CAPTCHA")
     assert server.add_job("https://www.linkedin.com/jobs/view/1").startswith("ERROR")
     assert server.add_job("https://example.com/careers").startswith("UNSUPPORTED")
+
+
+# ---------------------------------------------------------------- tasks, replies and the one browser tab
+def rated(home, **policy):
+    (home / "facts.yaml").write_text(yaml.safe_dump({"apply_policy": {"auto_submit": True, **policy}}))
+    tracker.append_new([make_row(f"co{i}__1", company=f"Company {i}", verdict="apply", status="triaged", fit_score=str(60 + i))
+                        for i in range(4)]
+                       + [make_row("co3__2", company="company  3", verdict="apply", status="triaged", fit_score="99"),
+                          make_row("co9__1", company="Company 9", verdict="stretch", status="triaged", fit_score="98")])
+
+
+def test_run_queues_the_best_jobs_without_the_session(home):
+    rated(home, hold={"companies": ["company 2"]})
+    queue.add_task("run", 2)
+    e = queue.next_entry()
+    assert (e["kind"], e["job_id"]) == ("job", "co3__2")                # best fit, and only one per company
+    jobs = [x["job_id"] for x in queue.view()["entries"] if x["kind"] == "job"]
+    assert jobs == ["co3__2", "co1__1"]                                 # not the held one, not the stretch
+    assert queue.view()["entries"][0]["state"] == "done"
+
+
+def test_run_searches_first_when_there_are_too_few(home):
+    rated(home)
+    i = queue.add_task("run", 10)[0]["id"]
+    assert queue.next_entry()["kind"] == "run"
+    queue.update(i, "done")
+    assert len([e for e in queue.view()["entries"] if e["kind"] == "job"]) == 4
+
+
+def test_run_stays_under_the_daily_cap(home):
+    rated(home, daily_submit_cap=1)
+    queue.add_task("run", 5)
+    assert queue.next_entry()["job_id"] == "co3__2"
+    gate.submit_log("co0__1")
+    queue.remove(queue.add(job_id="co1__1")[0]["id"])
+    queue.update(queue.next_entry()["id"], "failed", "closed")
+    queue.add_task("run", 5)
+    assert queue.next_entry() is None
+    assert "limit" in queue.view()["entries"][-1]["message"]
+
+
+def test_tasks_are_checked(jobs):
+    for args, msg in [(("delete",), "task must be"), (("run", 0), "1 or more"), (("run", True), "1 or more"),
+                      (("ask", None, "  "), "type what")]:
+        with pytest.raises(queue.QueueError, match=msg):
+            queue.add_task(*args)
+    assert queue.add_task("find")[1] and not queue.add_task("find")[1]
+    i = queue.next_entry()["id"]
+    with pytest.raises(queue.QueueError, match="is a find task"):
+        queue.update(i, "submitting")
+    queue.update(i, "done", "Added 3 jobs.")
+    assert entry(i)["actions"] == ["remove"]
+
+
+def test_ask_keeps_its_lines_and_can_go_on(jobs):
+    i = queue.add_task("ask", text="Skip\n  Example Corp ")[0]["id"]
+    assert "the user asks: Skip\nExample Corp" in server.queue_next()
+    queue.update(i, "done", "Done.\nAnything else?")
+    assert entry(i)["message"] == "Done.\nAnything else?"
+    queue.reply(i, "No, thanks")
+    out = server.queue_next()
+    assert "the user's reply: No, thanks" in out and "can't change apply_policy" in out
+
+
+def test_a_choice_comes_back_as_the_reply(jobs):
+    i = queue.add(job_id=JOB)[0]["id"]
+    queue.next_entry()
+    with pytest.raises(queue.QueueError, match="choices need"):
+        queue.update(i, "working", choices=["A"])
+    queue.update(i, "needs_you", "Which office?", choices=["Berlin", "Paris"])
+    assert entry(i)["choices"] == ["Berlin", "Paris"] and "retry" not in entry(i)["actions"]
+    queue.reply(i, "Paris")
+    assert queue.next_entry()["reply"] == "Paris"
+    assert [x["text"] for x in entry(i)["log"]] == ["Which office?", "You: Paris"]
+
+
+def test_a_form_in_the_tab_parks_other_jobs(jobs):
+    a, b = (queue.add(job_id=f"examplecorp__{n}")[0]["id"] for n in (1, 2))
+    queue.next_entry()
+    queue.update(a, "needs_you", "Solve the CAPTCHA", holds_tab=True)
+    assert queue.next_entry()["browser_busy"] == a
+    assert "browser: BUSY" in server.queue_next()
+    queue.update(b, "parked", "Ready, waiting for the browser")
+    assert queue.next_entry() is None and not queue.wake_path().exists()
+    queue.retry(a)
+    assert queue.next_entry()["id"] == a                                # the tab still holds its form: it goes first
+    queue.update(a, "filled")
+    assert queue.next_entry() is None
+    queue.sent(a, True)
+    assert queue.wake_path().exists()
+    e = queue.next_entry()
+    assert e["id"] == b and not e["browser_busy"]
+
+
+def test_a_missing_fact_does_not_hold_the_tab(jobs):
+    a, b = (queue.add(job_id=f"examplecorp__{n}")[0]["id"] for n in (1, 2))
+    queue.next_entry()
+    queue.update(a, "needs_you", questions={"answers.notice_period": "Notice period?"})
+    assert queue.next_entry()["browser_busy"] == ""
+
+
+def test_a_closed_sessions_form_can_be_filled_again(jobs, monkeypatch):
+    i = queue.add(job_id=JOB)[0]["id"]
+    queue.next_entry()
+    queue.update(i, "filled")
+    restart(monkeypatch)
+    assert entry(i)["actions"][:2] == ["sent", "refill"]
+    queue.add(job_id="examplecorp__2")
+    assert queue.next_entry()["browser_busy"] == ""
+    queue.sent(i, False)
+    assert entry(i)["state"] == "queued"
+
+
+def test_a_refused_submission_is_not_asked_about(jobs):
+    i = queue.add(job_id=JOB)[0]["id"]
+    queue.next_entry()
+    with pytest.raises(queue.QueueError, match="not_sent needs"):
+        queue.update(i, "needs_you", not_sent=True)
+    queue.update(i, "submitting")
+    queue.update(i, "needs_you", "It wants a transcript", not_sent=True)
+    assert not entry(i)["clicked"] and "sent" not in entry(i)["actions"]
+
+
+def test_failed_is_final_unless_it_may_work_later(jobs):
+    i = queue.add(job_id=JOB)[0]["id"]
+    queue.next_entry()
+    queue.update(i, "failed", "The posting is closed")
+    assert entry(i)["actions"] == ["remove"]
+    j = queue.add(job_id="examplecorp__2")[0]["id"]
+    queue.next_entry()
+    queue.update(j, "failed", "Rate limited", can_retry=True)
+    assert entry(j)["actions"] == ["retry", "remove"]
+
+
+def test_reads_a_queue_from_an_older_version(jobs):
+    old = {"id": "a1", "url": "https://jobs.lever.co/samplelabs/1", "job_id": JOB, "state": "needs_you", "message": "m",
+           "questions": {}, "company": "", "prepare_anyway": False, "clicked": False, "worker": "x", "added": "", "updated": ""}
+    queue.queue_path().write_text(json.dumps({"worker": "x", "entries": [old]}))
+    assert entry("a1")["kind"] == "job" and entry("a1")["log"] == []

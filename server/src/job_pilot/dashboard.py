@@ -1,6 +1,7 @@
 """The dashboard: one local page, served from a thread inside the MCP server.
 
-It shows the tracker, the queue, the open questions and token use, and lets the user act on them. It can't
+It does what the terminal does, through the queue: find, rate and apply to jobs, ask for anything, answer
+questions. It also shows each job's files, the applications and token use. It can't
 submit anything, change apply_policy, or set a verdict, a score, or the prepared and filled statuses:
 submit_check trusts those.
 
@@ -16,7 +17,10 @@ from __future__ import annotations
 
 import hmac
 import json
+import os
 import secrets
+import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -58,7 +62,9 @@ def state() -> dict:
     rows = tracker.read_rows()
     q = queue.view()
     return {
-        "auto_submit": policy.get("auto_submit") is True,
+        "policy": {k: policy.get(k) is True for k in ("auto_submit", "auto_consent", "auto_verify_code")}
+                  | {"left_today": queue.left_today(policy), "cap": policy.get("daily_submit_cap")},
+        "best": [r["job_id"] for r in queue.best_jobs()] if policy else [],
         "permission": permission.waiting() if q["worker_alive"] else None,
         "queue": q,
         "jobs": [{k: r.get(k) or "" for k in JOB_FIELDS} for r in rows],
@@ -86,6 +92,56 @@ def do_add(b: dict) -> None:
 
 def do_apply(b: dict) -> None:
     queue.add(job_id=_text(b, "job_id"))
+
+
+def do_task(b: dict) -> None:
+    kind = _text(b, "kind")
+    if not queue.add_task(kind, b.get("count"), _text(b, "text", required=False))[1]:
+        raise BadRequest("That is already in the queue.")
+
+
+def do_reply(b: dict) -> None:
+    queue.reply(_text(b, "id"), _text(b, "text"))
+
+
+# Files of one tracked job, for reading. The job ID must be in the tracker, so it can't name another folder.
+DOCS = {"triage": "triage.md", "answers": "answers.md", "posting": "jd.md"}
+MAX_DOC = 200_000
+
+
+def _job(b: dict) -> str:
+    job_id = _text(b, "job_id")
+    if tracker.get_row(job_id) is None:
+        raise BadRequest("that job is not in the tracker")
+    return job_id
+
+
+def do_job(b: dict) -> dict:
+    job_id = _job(b)
+    d, out = paths.job_dir(job_id), {}
+    for key, name in DOCS.items():
+        f = d / name
+        out[key] = f.read_text(encoding="utf-8", errors="replace")[:MAX_DOC] if f.is_file() else ""
+    return {"docs": out, "resume": gate.job_pdf(job_id, config.facts(required=False)) is not None}
+
+
+def do_resume(b: dict) -> None:
+    """Open the job's tailored PDF in the computer's own viewer."""
+    pdf = gate.job_pdf(_job(b), config.facts(required=False))
+    if pdf is None:
+        raise BadRequest("There is no resume for this job yet.")
+    _open_file(str(pdf))
+
+
+def _open_file(path: str) -> None:
+    if sys.platform == "win32":
+        os.startfile(path)
+        return
+    try:                                                # never let it write to stdout: that carries MCP
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        raise BadRequest(f"The PDF could not be opened. It is at {path}") from e
 
 
 def do_retry(b: dict) -> None:
@@ -142,7 +198,7 @@ def do_log(b: dict) -> None:
         raise BadRequest(out)
 
 
-ACTIONS = {"add": do_add, "apply": do_apply, "retry": do_retry, "sent": do_sent, "remove": do_remove,
+ACTIONS = {"add": do_add, "apply": do_apply, "task": do_task, "reply": do_reply, "job": do_job, "resume": do_resume, "retry": do_retry, "sent": do_sent, "remove": do_remove,
            "answer": do_answer, "outcome": do_outcome, "log": do_log}
 REFUSED = (BadRequest, queue.QueueError, tracker.TrackerError, config.ConfigError, ValueError)
 

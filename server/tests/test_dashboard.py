@@ -138,7 +138,7 @@ def test_policy_and_gate_inputs_cannot_be_changed(web):
     assert web.do("outcome", job_id=JOB, verdict="apply", fit_score="99", note="ok")[0] == 200
     row = tracker.get_row(JOB)
     assert (row["verdict"], row["fit_score"], row["notes"], row["status"]) == ("", "", "ok", "submitted")
-    assert config.policy() == before and web.state()["auto_submit"] is False
+    assert config.policy() == before and web.state()["policy"]["auto_submit"] is False
 
 
 def test_outcomes_keep_their_history(web):
@@ -168,4 +168,35 @@ def test_permission_notice(web):
 def test_works_before_init(home, monkeypatch, tmp_path):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "none"))
     s = dashboard.state()
-    assert s["jobs"] == [] and s["questions"] == [] and s["auto_submit"] is False
+    assert s["jobs"] == [] and s["questions"] == [] and s["policy"]["auto_submit"] is False
+
+
+def test_commands_and_replies(web):
+    assert web.do("task", kind="find")[0] == 200
+    assert web.do("task", kind="find") == (400, {"error": "That is already in the queue."})
+    assert web.do("task", kind="run", count="5")[0] == 400
+    assert web.do("task", kind="ask", text="Skip every sales role")[0] == 200
+    e = queue.next_entry()
+    queue.update(e["id"], "needs_you", "Which?", choices=["A", "B"])
+    assert web.do("reply", id=e["id"], text="A")[0] == 200
+    assert queue.next_entry()["reply"] == "A"
+
+
+def test_job_files_only_for_tracked_jobs(web, monkeypatch):
+    d = paths.job_dir(JOB)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "triage.md").write_text("# Why")
+    code, data = web.do("job", job_id=JOB)
+    assert code == 200 and data["docs"] == {"triage": "# Why", "answers": "", "posting": ""} and not data["resume"]
+    assert web.do("job", job_id="../..")[0] == 400
+    opened = []
+    monkeypatch.setattr(dashboard, "_open_file", opened.append)
+    assert web.do("resume", job_id=JOB)[0] == 400 and not opened
+    (d / "Your_Name_Resume.pdf").write_bytes(b"%PDF")
+    assert web.do("resume", job_id=JOB)[0] == 200 and opened == [str(d / "Your_Name_Resume.pdf")]
+
+
+def test_settings_missing_from_an_old_profile_are_asked_for(web):
+    assert "ASK ONCE" not in server.open_dashboard()
+    (web.home / "facts.yaml").write_text(yaml.safe_dump({"apply_policy": {"auto_submit": True}}))
+    assert "auto_consent or auto_verify_code" in server.open_dashboard()

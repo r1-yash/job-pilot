@@ -1,4 +1,6 @@
-"""queue.json: jobs the user asked for on the dashboard, worked by one Claude Code session.
+"""queue.json: what the user asked for on the dashboard, worked by one Claude Code session.
+
+An entry is a job to apply to, or a task: find, triage, run (apply to the best N) or ask (free text).
 
 The dashboard adds entries; the session takes them one at a time with next_entry and reports with update.
   - Every read and write holds the queue's file lock, like tracker.csv.
@@ -8,10 +10,13 @@ The dashboard adds entries; the session takes them one at a time with next_entry
   - `clicked` records that submit was (about to be) clicked. Such an entry is never simply retried: the
     user first says whether it was sent.
   - queue.wake exists while there may be queued work. The session waits for that file, so idle waiting
-    costs nothing. It is removed only under the queue lock, only when nothing is queued.
+    costs nothing. It is removed only under the queue lock, only when nothing can be claimed.
+  - The browser has one tab. `tab` names the session whose tab holds this entry's form, waiting for the
+    user. Meanwhile other jobs are rated and prepared, then parked until the tab is free.
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import json
 import re
@@ -22,8 +27,13 @@ from filelock import FileLock, Timeout
 
 from . import config, fetch, gate, paths, tracker
 
-STATES = ("queued", "working", "needs_you", "submitting", "filled", "submitted", "failed")
-OPEN = {"queued", "working", "needs_you", "submitting", "filled"}
+STATES = ("queued", "working", "needs_you", "parked", "submitting", "filled", "submitted", "done", "failed")
+OPEN = {"queued", "working", "needs_you", "parked", "submitting", "filled"}
+TASKS = ("find", "triage", "run", "ask")
+MAX_RUN, MAX_CHOICES, KEEP_FINISHED, KEEP_LOG = 50, 4, 40, 40
+NEW = {"kind": "job", "count": None, "text": "", "job_id": "", "state": "queued", "message": "", "questions": {},
+       "choices": [], "reply": "", "company": "", "prepare_anyway": False, "clicked": False, "can_retry": False,
+       "tab": "", "worker": "", "log": []}
 ACTIVE = {"working", "submitting"}                     # a session is on it
 APPLIED = {"submitted", "rejected", "interview", "offer"}
 COMPANY = "company"                                    # the one question that is not a facts.yaml answer
@@ -58,6 +68,10 @@ def _one_line(s, limit: int = 2000) -> str:
     return " ".join(str(s or "").split())[:limit]
 
 
+def _lines(s, limit: int = 4000) -> str:
+    return "\n".join(" ".join(line.split()) for line in str(s or "").strip().splitlines())[:limit]
+
+
 # ---------------------------------------------------------------- storage (call with the lock held)
 def _load() -> dict:
     path = queue_path()
@@ -66,12 +80,16 @@ def _load() -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         assert isinstance(data["entries"], list)
+        data["entries"] = [{**copy.deepcopy(NEW), **e} for e in data["entries"]]     # older files lack newer fields
         return data
     except (ValueError, KeyError, TypeError, AssertionError) as e:
         raise QueueError(f"{path} is damaged ({e}). Move it away to start an empty queue.") from e
 
 
 def _save(data: dict) -> None:
+    finished = [e for e in data["entries"] if e["state"] not in OPEN]
+    old = {e["id"] for e in sorted(finished, key=lambda e: e["updated"])[:-KEEP_FINISHED]}
+    data["entries"] = [e for e in data["entries"] if e["id"] not in old]
     tracker.atomic_write_text(queue_path(), json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
@@ -83,10 +101,30 @@ def _find(data: dict, entry_id: str) -> dict:
 
 
 def _set(e: dict, state: str, message: str = "") -> None:
-    e.update(state=state, message=_one_line(message), updated=_now())
+    e.update(state=state, updated=_now())
+    _say(e, message)
     if state == "queued":
         e["worker"] = ""
+    if state not in OPEN:
+        e["tab"] = ""
+    if state in ("queued", "parked") or state not in OPEN:      # new work, or the tab may be free for a parked job
         wake_path().touch()
+
+
+def _say(e: dict, message: str) -> None:
+    e["message"] = _lines(message) if e["kind"] == "ask" else _one_line(message)
+    if e["message"] and (not e["log"] or e["log"][-1]["text"] != e["message"]):
+        e["log"] = (e["log"] + [{"at": _now(), "text": e["message"]}])[-KEEP_LOG:]
+
+
+def _new(**fields) -> dict:
+    now = _now()
+    return {"id": uuid.uuid4().hex[:8], "url": "", **copy.deepcopy(NEW), "added": now, "updated": now, **fields}
+
+
+def _tab_holder(data: dict, but: str = "") -> dict | None:
+    """The entry whose form is waiting in this session's browser tab. A closed session's tab is gone."""
+    return next((e for e in data["entries"] if e["tab"] == WORKER_ID and e["state"] in OPEN and e["id"] != but), None)
 
 
 def _same_job(data: dict, job_id: str, but: str = "") -> dict | None:
@@ -155,38 +193,118 @@ def add(url: str | None = None, job_id: str | None = None) -> tuple[dict, bool]:
             (e for e in data["entries"] if url and e["url"] == url and e["state"] in OPEN), None)
         if old:
             return old, False
-        now = _now()
-        e = {"id": uuid.uuid4().hex[:8], "url": url, "job_id": job_id, "state": "queued", "message": "",
-             "questions": {}, "company": "", "prepare_anyway": False, "clicked": False, "worker": "",
-             "added": now, "updated": now}
+        e = _new(url=url, job_id=job_id)
         data["entries"].append(e)
         _save(data)
         wake_path().touch()
         return e, True
 
 
+def add_task(kind: str, count: int | None = None, text: str = "") -> tuple[dict, bool]:
+    """Queue a command. The same find, triage or run is queued once; each ask is its own."""
+    if kind not in TASKS:
+        raise QueueError(f"task must be one of {', '.join(TASKS)}")
+    if count is not None and (isinstance(count, bool) or not isinstance(count, int) or count < 1):
+        raise QueueError("the number must be 1 or more")
+    if kind == "run":
+        count = min(count or 5, MAX_RUN)
+    text = _lines(text) if kind == "ask" else ""
+    if kind == "ask" and not text:
+        raise QueueError("type what you want done first")
+    with tracker.locked(queue_path()):
+        data = _load()
+        old = next((e for e in data["entries"] if kind != "ask" and e["kind"] == kind and e["state"] in OPEN), None)
+        if old:
+            return old, False
+        e = _new(kind=kind, count=count, text=text)
+        data["entries"].append(e)
+        _save(data)
+        wake_path().touch()
+        return e, True
+
+
+# ---------------------------------------------------------------- "apply to the best N"
+def best_jobs(data: dict | None = None) -> list[dict]:
+    """Rated jobs that auto-submit could send once prepared, best first: one per company, since a second
+    one would fall inside the cooldown."""
+    if data is None:
+        with tracker.locked(queue_path()):
+            data = _load()
+    policy = config.policy()
+    entries = gate.logged_entries(policy)
+    # Ask the gate about everything except what preparing the job, or the user, still has to settle.
+    as_if = {**policy, "auto_submit": True, "daily_submit_cap": None}
+    rows = [r for r in tracker.read_rows() if r["status"] in ("triaged", "prepared", "filled")
+            and not gate.problems(as_if, {**r, "status": "prepared"}, r["job_id"], entries)
+            and not _same_job(data, r["job_id"])]
+    busy = {gate._company_key(r["company"]) for r in tracker.read_rows() if _same_job(data, r["job_id"])}
+    out = []
+    for r in sorted(rows, key=lambda r: -int(r["fit_score"] or 0)):
+        key = gate._company_key(r["company"])
+        if key not in busy or gate.cooldown_days(policy) is None:
+            busy.add(key)
+            out.append(r)
+    return out
+
+
+def left_today(policy: dict) -> int | None:
+    """Submissions left under the daily cap, None without one."""
+    cap = policy.get("daily_submit_cap")
+    return None if cap is None else max(0, int(cap) - gate.submitted_today(gate.logged_entries(policy)))
+
+
+def _expand(run: dict, data: dict, searched: bool) -> bool:
+    """Turn a run into one entry per job. False if a search should come first."""
+    policy = config.policy()
+    left = left_today(policy) if policy.get("auto_submit") is True else None
+    want = run["count"] if left is None else min(run["count"], left)
+    jobs = best_jobs(data)[:want] if want else []
+    if want and len(jobs) < want and not searched:
+        return False
+    data["entries"] += [_new(url=r["url"], job_id=r["job_id"]) for r in jobs]
+    note = (f"Queued {len(jobs)} job{'s' if len(jobs) != 1 else ''}." if jobs else
+            "Today's limit of applications is reached." if want == 0 else "No job is a good enough match right now.")
+    _set(run, "done", note if not jobs or len(jobs) == run["count"] or left is None or want == run["count"]
+         else note + " That reaches today's limit.")
+    return True
+
+
 # ---------------------------------------------------------------- the session's side
 def next_entry() -> dict | None:
-    """Claim the next entry: this session's own unfinished one first, then the oldest queued."""
+    """Claim the next entry: this session's own unfinished one, then the one whose form is in the tab, then
+    a parked job if the tab is free, then the oldest queued. `browser_busy` names the entry that holds the tab."""
     _become_worker()
     with tracker.locked(queue_path()):
         data = _load()
         data["worker"] = WORKER_ID
         e = next((e for e in data["entries"] if e["state"] in ACTIVE and e["worker"] == WORKER_ID), None)
-        if e is None:
-            e = next((e for e in data["entries"] if e["state"] == "queued"), None)
-            if e:
-                _set(e, "working")
-                e["worker"] = WORKER_ID
-            else:
+        while e is None:
+            holder = _tab_holder(data)
+            queued = [x for x in data["entries"] if x["state"] == "queued"]
+            parked = [] if holder else [x for x in data["entries"] if x["state"] == "parked"]
+            e = next((x for x in queued if x is holder), None) or next(iter(parked + queued), None)
+            if e is None:
                 wake_path().unlink(missing_ok=True)
+                break
+            if e["kind"] == "run" and _expand(e, data, searched=False):
+                e = None
+                continue
+            _set(e, "working")
+            e["worker"] = WORKER_ID
         _save(data)
-        return e
+        if e is None:
+            return None
+        holder = _tab_holder(data, but=e["id"])
+        return {**e, "browser_busy": holder["id"] if holder else ""}
 
 
 def update(entry_id: str, state: str | None = None, message: str | None = None,
-           questions: dict[str, str] | None = None, job_id: str | None = None) -> dict:
+           questions: dict[str, str] | None = None, job_id: str | None = None, choices: list[str] | None = None,
+           holds_tab: bool = False, not_sent: bool = False, can_retry: bool = False) -> dict:
     """The session reports on the entry it is working."""
+    choices = [_one_line(c, 80) for c in choices or []]
+    if choices and (state != "needs_you" or not all(choices) or len(choices) > MAX_CHOICES):
+        raise QueueError(f"choices need state=needs_you and at most {MAX_CHOICES} short texts")
     if state is not None and state not in STATES[1:]:
         raise QueueError(f"state must be one of {', '.join(STATES[1:])}")
     for k in questions or {}:
@@ -201,6 +319,13 @@ def update(entry_id: str, state: str | None = None, message: str | None = None,
         e = _find(data, entry_id)
         if e["worker"] != WORKER_ID:
             raise QueueError(f"entry {entry_id} is not being worked by this session. Call queue_next.")
+        task = e["kind"] != "job"
+        if task and (job_id or state in ("submitting", "filled", "submitted", "parked")):
+            raise QueueError(f"entry {entry_id} is a {e['kind']} task: use working, needs_you, done or failed")
+        if not task and state == "done":
+            raise QueueError("done is for tasks. A job ends as submitted, filled or failed.")
+        if not_sent and not (e["clicked"] and state in ("working", "needs_you")):
+            raise QueueError("not_sent needs an entry at submitting, and state=working or needs_you")
         if job_id:
             twin = _same_job(data, job_id, but=entry_id)
             if twin:
@@ -209,13 +334,24 @@ def update(entry_id: str, state: str | None = None, message: str | None = None,
             e["job_id"] = job_id
         if state == "submitted" and not gate.is_logged(gate.logged_entries(config.policy()), e["job_id"]):
             raise QueueError("not in submissions.log yet. Call submit_log after the confirmation page, then set submitted.")
-        if state:
+        if e["kind"] == "run" and state == "done":
+            _expand(e, data, searched=True)
+        elif state:
+            if not_sent:
+                e["clicked"] = False
             _set(e, state, e["message"] if message is None else message)
             if state == "submitting":
                 e["clicked"] = True
-            e["questions"] = {k: _one_line(v, 500) for k, v in (questions or {}).items()}
+            if state in ("needs_you", "filled", "parked"):
+                held = state == "filled" or (state == "needs_you" and (holds_tab or e["clicked"]))
+                e["tab"] = WORKER_ID if held and not task else ""
+            if state != "working":
+                e["reply"] = ""
+            e.update(questions={k: _one_line(v, 500) for k, v in (questions or {}).items()}, choices=choices,
+                     can_retry=can_retry and state == "failed")
         elif message is not None:
-            e.update(message=_one_line(message), updated=_now())
+            _say(e, message)
+            e["updated"] = _now()
         _save(data)
         return e
 
@@ -245,6 +381,26 @@ def answer_everywhere(key: str) -> None:
         answered(i, key)
 
 
+def reply(entry_id: str, text: str) -> dict:
+    """The user answers what the session asked, in their own words or with one of its choices."""
+    text = _lines(text, 2000)
+    if not text:
+        raise QueueError("type a reply first")
+    with tracker.locked(queue_path()):
+        data = _load()
+        e = _find(data, entry_id)
+        if e["clicked"]:
+            raise QueueError("say whether the application was sent first")
+        if e["state"] not in ("needs_you", "filled", "failed", "done"):
+            raise QueueError(f"this entry is {e['state']}, it isn't waiting for a reply")
+        if _same_job(data, e["job_id"], but=entry_id):
+            raise QueueError("that job is already in the queue again")
+        e.update(reply=text, choices=[], questions={})
+        _set(e, "queued", f"You: {text}")
+        _save(data)
+        return e
+
+
 def retry(entry_id: str, prepare_anyway: bool = False) -> dict:
     alive = worker_alive()
     with tracker.locked(queue_path()):
@@ -255,7 +411,7 @@ def retry(entry_id: str, prepare_anyway: bool = False) -> dict:
         if e["state"] not in ("failed", "needs_you") and not _orphaned(e, data, alive):
             raise QueueError(f"this entry is {e['state']}, there is nothing to retry")
         e["prepare_anyway"] = e["prepare_anyway"] or prepare_anyway
-        e["questions"] = {}
+        e.update(questions={}, choices=[])
         _set(e, "queued")
         _save(data)
         return e
@@ -292,9 +448,10 @@ def remove(entry_id: str) -> None:
         data = _load()
         e = _find(data, entry_id)
         if e["state"] in ACTIVE and not _orphaned(e, data, alive):
-            raise QueueError("a session is working on this job right now")
+            raise QueueError("a session is working on this right now")
         data["entries"].remove(e)
         _save(data)
+        wake_path().touch()                             # it may have held the tab
 
 
 def view() -> dict:
@@ -312,15 +469,17 @@ def view() -> dict:
         if e["clicked"] and (stopped or e["state"] == "filled"):
             actions = ["sent", "not_sent"]
         elif e["state"] == "filled":
-            actions = ["sent"]
+            actions = ["sent"] if e["tab"] == data["worker"] and alive else ["sent", "refill"]
         elif stopped and row.get("verdict") == "skip" and not e["prepare_anyway"]:
             actions = ["prepare_anyway"]
-        elif stopped and not e["questions"]:
+        elif orphaned or (e["state"] == "needs_you" and not e["questions"] and not e["choices"]) or e["can_retry"]:
             actions = ["retry"]
+        if not e["clicked"] and e["state"] in ("needs_you", "filled", "done") and (e["state"] != "done" or e["kind"] == "ask"):
+            actions.append("reply")
         if e["state"] not in ACTIVE or orphaned:
             actions.append("remove")
         out.append({k: e[k] for k in ("id", "url", "job_id", "state", "message", "questions", "added", "updated",
-                                      "clicked", "prepare_anyway")}
+                                      "clicked", "prepare_anyway", "kind", "count", "text", "choices", "log")}
                    | {"company": row.get("company") or e["company"], "title": row.get("title", ""),
                       "orphaned": orphaned, "actions": actions})
     return {"worker_alive": alive, "entries": out}

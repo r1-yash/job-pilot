@@ -30,7 +30,7 @@ TOOL = re.compile(r"mcp__(?:plugin_job-pilot_|job-pilot__)")
 MARKERS = (b"mcp__plugin_job-pilot_", b"mcp__job-pilot__", b"/job-pilot:")
 JOB_TOOLS = {"build_resume", "stage_upload", "submit_check", "submit_log", "tracker_set"}
 SETUP_TOOLS = {"init_workspace", "extract_resume_text"}
-ENDS = {"needs_you", "filled", "submitted", "failed"}
+ENDS = {"needs_you", "filled", "submitted", "failed", "parked", "done"}
 REFRESH = 30
 
 
