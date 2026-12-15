@@ -4,7 +4,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.3.1. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.3.1. No earlier version was tagged. There is no git tag or GitHub release yet.
+- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.3.2. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.3.2. No earlier version was tagged. There is no git tag or GitHub release yet.
 - 282 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
