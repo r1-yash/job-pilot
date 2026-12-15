@@ -178,7 +178,8 @@ def stage_upload(job_id: str) -> str:
 def submit_check(job_id: str) -> str:
     """Run right before clicking submit. Prints OK only if every automatic guardrail passes:
     auto_submit is true, verdict matches only_verdict, status is prepared/filled, under the daily
-    cap, not on hold, not already submitted, and the upload folder holds exactly this job's PDF.
+    cap, not on hold, not already submitted, no application to the same company within
+    apply_policy.reapply_cooldown_days (default 90), and the upload folder holds exactly this job's PDF.
     Anything else prints BLOCK lines: then do not click submit; stop and hand over to the user.
 
     Args:
@@ -201,15 +202,23 @@ def submit_next() -> str:
 
 
 @tool
-def submit_log(job_id: str) -> str:
+def submit_log(job_id: str | None = None, company: str | None = None, title: str | None = None,
+               url: str | None = None) -> str:
     """Record a confirmed submission in submissions.log (exactly once per job; safe to repeat).
     Call only after the confirmation page appeared, or after the user says they submitted it.
 
+    For an application the user made outside job-pilot (by hand, a referral, another site), leave
+    job_id out and give company and title (and url if known). It is added to tracker.csv as
+    status=submitted, ats=manual, so its outcome can be tracked and the reapply cooldown sees it.
+
     Args:
-        job_id: the submitted job.
+        job_id: the submitted job, if job-pilot tracks it.
+        company: outside application only: the company's name as the user gives it.
+        title: outside application only: the role's title.
+        url: outside application only, optional: the posting's URL.
     """
     try:
-        return gate.submit_log(job_id)
+        return gate.submit_log(job_id, company, title, url)
     except (ConfigError, tracker.TrackerError) as e:
         return _err(e)
 

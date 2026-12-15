@@ -26,7 +26,7 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
 | `tracker.csv` | One row per job. Change it **only** with `tracker_set`. It is file-locked, so parallel subagents are safe. |
 | `jobs/<job_id>/` | `jd.md`, `meta.json`, `triage.md`, then `resume.tex`, `<Name>_Resume.pdf`, `answers.md`. |
 | `upload/` | The only folder the browser can upload from. Change it **only** with `stage_upload`. |
-| `submissions.log` | One line per submitted application. Change it **only** with `submit_log`. |
+| `submissions.log` | One line per submitted application, including ones the user made outside job-pilot. Change it **only** with `submit_log`. |
 
 ## Hard rules (apply to every mode)
 
@@ -150,7 +150,7 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume.
    - **Off (default):** job-pilot fills each form and stops before submit; they review it and click submit themselves.
    - **On:** job-pilot clicks submit itself, but only when `submit_check` returns OK and every field was answered from their profile. Anything uncertain is still left for them.
 
-   Write their choice to `apply_policy.auto_submit`. If they choose on, also ask for a daily cap (`daily_submit_cap`, default 5, `null` = none) and any companies to never auto-submit to (`hold.companies`). Also ask whether Claude may read the verification code that some forms email after submit (`auto_verify_code`, off by default). It needs an email connector such as Gmail, and Claude reads only that one message. Then ask whether Claude may tick consent and acknowledgement checkboxes (privacy, terms, interview recording) for them: `auto_consent`, off by default. Many forms have one, so with it off most forms wait for them. Explain that a statement that the answers are their own work is never ticked when Claude wrote any of them. If they're unsure, keep both off. Tell them they can change it any time by saying "turn auto-submit on" or "off".
+   Write their choice to `apply_policy.auto_submit`. If they choose on, also ask for a daily cap (`daily_submit_cap`, default 5, `null` = none) and any companies to never auto-submit to (`hold.companies`). Also ask whether Claude may read the verification code that some forms email after submit (`auto_verify_code`, off by default). It needs an email connector such as Gmail, and Claude reads only that one message. Mention the reapply cooldown: no auto-submit to a company they applied to in the last `reapply_cooldown_days` (90 by default; they can change it or set `null` to turn it off). Then ask whether Claude may tick consent and acknowledgement checkboxes (privacy, terms, interview recording) for them: `auto_consent`, off by default. Many forms have one, so with it off most forms wait for them. Explain that a statement that the answers are their own work is never ticked when Claude wrote any of them. If they're unsure, keep both off. Tell them they can change it any time by saying "turn auto-submit on" or "off".
 12. **Wrap up.**
    - Run `doctor`.
    - Summarize what's set up: the level, the resume length, and whether auto-submit is on or off.
@@ -177,14 +177,14 @@ For a batch of more than 5 jobs, triage them in parallel with subagents (≤5 jo
 - Then check their output yourself.
 
 **For each job:**
-1. Read `facts.yaml` and `targets.yaml` (once per session) and `jobs/<job_id>/jd.md`.
+1. Read `facts.yaml` and `targets.yaml` (once per session) and `jobs/<job_id>/jd.md`. Also read `submissions.log` once per session, and `tracker_list status=submitted` plus the rejected, interview and offer rows, for the user's history with each company.
 2. Pull out the JD's:
    - must-haves and nice-to-haves;
    - years of experience required;
    - level: intern, new-grad, junior, mid, senior, staff+;
    - location and work model;
    - eligibility constraints: graduation window, work authorization, degree.
-3. Score with the rubric below, then write `jobs/<job_id>/triage.md` in the template format.
+3. Score with the rubric below, then write `jobs/<job_id>/triage.md` in the template format. Under "Previous applications", list every earlier application to the same company: date, title and outcome. A recent one is a risk, not a blocker: note when it falls inside `apply_policy.reapply_cooldown_days` (default 90), because auto-submit will then stop for the user.
 4. Call `tracker_set` with `job_id` and `fields={"verdict": "<v>", "fit_score": "<n>", "status": "<triaged|skipped>", "notes": "<one line>"}`. Use `status=skipped` when the verdict is `skip`, otherwise `triaged`.
 
 When done, call `tracker_summary` and show the table. Then list, de-duplicated, any **unanswered questions** across all the triaged jobs: the `null` facts that blocked a decision. Ask the user, and write the answers back to `facts.yaml`.
@@ -251,6 +251,9 @@ A JD that caps the years (e.g. "0-2 years" or "new grads only") and Y is well ab
 ## Blockers / risks
 - ...
 
+## Previous applications
+- <date> <title> - <status: submitted | rejected | interview | offer>, or "none"
+
 ## Unanswered facts (need the user)
 - `answers.<field>`: <why this job needs it>
 
@@ -263,7 +266,9 @@ A JD that caps the years (e.g. "0-2 years" or "new grads only") and Y is well ab
 
 ## Mode: `status`
 
-Call `tracker_summary`.
+1. Call `tracker_summary`.
+2. **Ask about replies.** List the jobs with `status=submitted` (from `tracker_list status=submitted`) and ask: *"Heard back from any of these?"* For each one the user answers, call `tracker_set` with `status` `rejected`, `interview` or `offer`. Add a short note if they give one (e.g. "interview 2026-03-02"). Never guess an outcome.
+3. Ask whether they applied anywhere outside job-pilot, and log each one as in [Applications made outside job-pilot](#applications-made-outside-job-pilot).
 
 ## Mode: `prepare <job_id>`
 
@@ -339,7 +344,7 @@ Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__brow
    - Never click "Apply with LinkedIn". Pause on a CAPTCHA, login or account creation.
 5. **Review, then submit or stop.** Read back every filled field (snapshot and screenshot) and fix any field that didn't take. Then:
    - **Auto-submit** only if all of these hold:
-     - `submit_check job_id=<id>` returns `OK`. It checks: auto_submit on, verdict, status, daily cap, hold list, not already submitted, and `upload/` holds exactly this job's PDF.
+     - `submit_check job_id=<id>` returns `OK`. It checks: auto_submit on, verdict, status, daily cap, hold list, not already submitted, no application to the same company within `reapply_cooldown_days`, and `upload/` holds exactly this job's PDF.
      - Every required field is filled: factual ones from `facts.yaml`, free-text ones per step 4. Optional factual fields may be blank.
      - No CAPTCHA, login or account step appeared.
      - No consent or attestation item was left for the user (hard rule 6).
@@ -356,6 +361,15 @@ Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__brow
      - After the user says they submitted it, call `submit_log` and set `status=submitted`.
 
 Every submission is recorded in `submissions.log` exactly once, through `submit_log`.
+
+## Applications made outside job-pilot
+
+Whenever the user says they applied somewhere themselves (by hand, through a referral, on another site), call `submit_log` with `company`, `title` and `url` if they have it, and no `job_id`. This adds the application to `tracker.csv` as `submitted` and to `submissions.log`, so:
+- triage shows it under "Previous applications";
+- auto-submit respects the reapply cooldown for that company;
+- its outcome can be tracked in `status`.
+
+Ask for the company and title if they didn't give them. Never log an application the user didn't confirm.
 
 ## Mode: `run [N]` (autonomous loop)
 

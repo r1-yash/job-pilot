@@ -123,6 +123,7 @@ apply_policy:
   claude_writes_free_text: false     # true = free-text/opinion answers are written from your facts only
   auto_consent: false                # true = consent/acknowledgement checkboxes (privacy, terms, recording) are ticked for you
   auto_verify_code: false            # true = a code emailed after submit is read from your email (needs an email connector)
+  reapply_cooldown_days: 90          # don't auto-submit to a company you applied to this recently (null = off)
   only_verdict: apply
   submission_log: submissions.log
   hold:                              # never auto-submitted

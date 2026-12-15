@@ -4,6 +4,8 @@ submit_check enforces facts.yaml apply_policy and the upload folder:
   - auto_submit is true (only the user turns it on)
   - verdict is only_verdict (default apply), status is prepared or filled
   - under daily_submit_cap (if set), not on hold, not already in submissions.log
+  - no application to the same company in the last reapply_cooldown_days (default 90, null = off),
+    including ones the user made outside job-pilot and logged with submit_log
   - upload/ holds exactly one file, byte-identical to this job's tailored PDF
   - that PDF has the target page count: facts.yaml resume.pages, else the level's default, else 1
     (or one fewer, the fallback), and with 2+ pages a last page at least half full (counted again
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import datetime as dt
 import filecmp
+import re
 import shutil
 from pathlib import Path
 
@@ -44,6 +47,41 @@ def submitted_today(entries: list[list[str]]) -> int:
 
 def is_logged(entries: list[list[str]], job_id: str) -> bool:
     return any(len(l) > 1 and l[1] == job_id for l in entries)
+
+
+DEFAULT_COOLDOWN_DAYS = 90
+
+
+def cooldown_days(policy: dict) -> int | None:
+    """apply_policy.reapply_cooldown_days: missing = the default, null or 0 = off."""
+    if "reapply_cooldown_days" not in policy:
+        return DEFAULT_COOLDOWN_DAYS
+    v = policy["reapply_cooldown_days"]
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise config.ConfigError(f"apply_policy.reapply_cooldown_days must be a whole number of days or null, not {v!r}")
+    return v or None
+
+
+def _company_key(name: str) -> str:
+    return " ".join(str(name).lower().split())
+
+
+def recent_at_company(entries: list[list[str]], company: str, job_id: str, days: int) -> list[list[str]]:
+    """Log lines for other jobs at this company within the last `days` days, oldest first."""
+    since = dt.date.today() - dt.timedelta(days=days)
+    out = []
+    for l in entries:
+        if len(l) < 4 or l[1] == job_id or _company_key(l[2]) != _company_key(company):
+            continue
+        try:
+            when = dt.date.fromisoformat(l[0])
+        except ValueError:
+            continue
+        if when >= since:
+            out.append(l)
+    return sorted(out, key=lambda l: l[0])
 
 
 # ---------------------------------------------------------------- job PDF and upload folder
@@ -153,6 +191,13 @@ def problems(policy: dict, row: dict | None, job_id: str, entries: list[list[str
         out.append(f"job {job_id} is in apply_policy.hold.job_ids")
     if row["company"] in (hold.get("companies") or []):
         out.append(f"company {row['company']} is in apply_policy.hold.companies")
+    days = cooldown_days(policy)
+    if days:
+        recent = recent_at_company(entries, row["company"], job_id, days)
+        if recent:
+            last = recent[-1]
+            out.append(f"already applied to {row['company']} on {last[0]} ({last[3]}), within "
+                       f"apply_policy.reapply_cooldown_days ({days})")
     return out
 
 
@@ -185,11 +230,28 @@ def submit_next() -> str:
     return f"{r['job_id']}\t{r['status']}\t{r['fit_score']}\t{r['company']}\t{r['title']}"
 
 
-def submit_log(job_id: str) -> str:
+def _slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")
+
+
+def submit_log(job_id: str | None = None, company: str | None = None, title: str | None = None,
+               url: str | None = None) -> str:
+    """Log a submission. With job_id: a tracked job. With company and title instead: an application
+    the user made outside job-pilot. It gets a tracker row (ats manual, status submitted) so its
+    outcome can be tracked, and it counts for the cooldown."""
     policy = config.policy()
+    if not job_id:
+        company, title = (company or "").strip(), (title or "").strip()
+        if not company or not title:
+            return "ERROR: give a job_id, or company and title for an application made outside job-pilot."
+        job_id = f"manual__{_slug(company)}__{_slug(title)}"
+        tracker.append_new([{"job_id": job_id, "company": company, "title": title, "url": (url or "").strip(),
+                             "ats": "manual", "found_date": today(), "status": "submitted",
+                             "notes": "applied outside job-pilot"}])
     row = tracker.get_row(job_id)
     if row is None:
-        return f"ERROR: {job_id} not in tracker.csv"
+        return (f"ERROR: {job_id} not in tracker.csv. For an application made outside job-pilot, "
+                "give company and title instead of job_id.")
     path = paths.submissions_log_path(policy)
     with tracker.locked(path):
         if is_logged(_read_log(path), job_id):

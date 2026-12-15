@@ -114,6 +114,7 @@ You don't write anything by hand. Claude builds your profile by reading your res
 - **Profile.** During `init`, Claude drafts your education, experience, projects and skills from your resume and checks each section with you before saving it.
 - **`answers:`** Your answers to application-form questions (work authorization, expected salary, start date...). Whenever a form needs one that's missing, Claude asks you and saves the answer here, so you're never asked twice.
 - **`notes:`** Other true facts you mention that aren't on your resume, each with the date you confirmed it.
+- **Your applications.** Every application is kept in `tracker.csv` and `submissions.log`, including ones you made yourself: just tell Claude "I applied to Example Corp for the backend role". Triage shows your past applications to each company, and `status` asks whether you've heard back and records rejections, interviews and offers.
 
 Only what you said or confirmed is saved, never Claude's guesses. Nothing about you goes into Claude's memory or project instruction files. To correct something, tell Claude or edit `facts.yaml`.
 
@@ -133,6 +134,7 @@ apply_policy:
   only_verdict: apply        # only jobs rated "apply" are auto-submitted
   auto_consent: false        # true = tick consent checkboxes (privacy, terms, recording) for you
   auto_verify_code: false    # true = read a code emailed after submit from your email
+  reapply_cooldown_days: 90  # no auto-submit to a company you applied to this recently (null = off)
   hold:                      # never auto-submitted
     companies: []
     job_ids: []
@@ -144,6 +146,7 @@ Even with it on, a job is submitted only if **all** of these hold:
 |---|---|
 | Auto-submit is on, the job is rated `apply`, its resume is ready | code (`submit_check`) |
 | Under today's cap, not on hold, not submitted before | code (`submit_check`) |
+| No application to the same company in the last `reapply_cooldown_days` (90 by default), including ones you made yourself | code (`submit_check`) |
 | The upload folder holds exactly this job's fact-checked PDF | code (`stage_upload`, `submit_check`) |
 | That PDF has your chosen page count, or one fewer as a fallback, with a last page at least half full (checked at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
 | Every required field was answered from your profile, with nothing guessed | the skill |

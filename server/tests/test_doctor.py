@@ -26,6 +26,7 @@ def test_doctor_after_init_flags_placeholders(home):
     assert "master resume" in out and "[FAIL]" in out      # no master yet
     assert "auto_submit: False" in out and "auto_consent: False" in out
     assert "auto_verify_code: False" in out
+    assert "reapply cooldown: 90 days" in out
     assert f"upload folder: {home / 'upload'}" in out
 
 

@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-from . import config, paths, resume, tracker
+from . import config, gate, paths, resume, tracker
 
 PLACEHOLDER_SLUGS = {"examplecorp", "samplelabs", "placeholderinc"}
 PLACEHOLDER_VALUES = {"Your Name", "you@example.com", "+1 555 0100", "Example University", "Example Corp"}
@@ -63,6 +63,14 @@ def _placeholders(d) -> list[str]:
 
     walk(d)
     return sorted(set(found))
+
+
+def _cooldown_text(pol: dict) -> str:
+    try:
+        d = gate.cooldown_days(pol)
+    except config.ConfigError as e:
+        return f"invalid ({e})"
+    return f"{d} days" if d else "off"
 
 
 def run() -> str:
@@ -179,7 +187,8 @@ def run() -> str:
         ok.append(f"auto_submit: {pol.get('auto_submit') is True}, auto_consent: {pol.get('auto_consent') is True}, "
                   f"auto_verify_code: {pol.get('auto_verify_code') is True} "
                   f"(only you change these), "
-                  f"daily cap: {pol.get('daily_submit_cap') if pol.get('daily_submit_cap') is not None else 'none'}")
+                  f"daily cap: {pol.get('daily_submit_cap') if pol.get('daily_submit_cap') is not None else 'none'}, "
+                  f"reapply cooldown: {_cooldown_text(pol)}")
 
     # ---- targets.yaml
     try:

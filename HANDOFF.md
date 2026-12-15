@@ -42,6 +42,8 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - `stage_upload` empties `upload/` and copies in just this job's re-checked PDF of the right length. pilotfish can upload only from that folder.
 - `submit_check` enforces `apply_policy` (auto_submit, verdict, status, daily cap, hold list, not already submitted) and the upload folder.
 - `submit_next` picks the next eligible job; `submit_log` writes each submission once.
+- `submit_check` also blocks a job at a company applied to within `apply_policy.reapply_cooldown_days` (default 90 when the key is missing, `null` or 0 = off). Companies match by name, case and spacing ignored (`gate.recent_at_company`).
+- `submit_log(company=, title=, url=)` without a `job_id` records an application made outside job-pilot: a tracker row `manual__<company>__<title>` with `ats=manual`, `status=submitted`, plus a log line. The skill's `status` mode asks about replies and sets `rejected`, `interview` or `offer`.
 
 **Setup**
 - `init_workspace` creates the data folder from `templates/`.

@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from conftest import make_row
-from job_pilot import gate, paths, tracker
+from job_pilot import config, gate, paths, tracker
 
 # Pre-made blank PDFs (made with pypdf), so the page checks run without tectonic.
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -238,3 +238,59 @@ def test_submit_check_refuses_two_page_pdf(ready):
     out = gate.submit_check(JOB)
     assert "BLOCK: Resume.pdf is 2 pages" in out and "Do NOT click submit" in out
     assert not out.startswith("OK")
+
+
+# ---------------------------------------------------------------- reapply cooldown
+def days_ago(n: int) -> str:
+    import datetime as dt
+    return (dt.date.today() - dt.timedelta(days=n)).isoformat()
+
+
+def test_cooldown_blocks_a_recent_application_to_the_same_company(ready):
+    log = ready / "submissions.log"
+    log.write_text(f"{days_ago(30)}\texamplecorp__9\texample corp\tData Engineer\tu\n")
+    out = gate.submit_check(JOB)                      # company match ignores case and spacing
+    assert f"already applied to Example Corp on {days_ago(30)} (Data Engineer)" in out
+    assert "reapply_cooldown_days (90)" in out and not out.startswith("OK")
+    assert gate.submit_next().startswith("NONE")
+
+    log.write_text(f"{days_ago(91)}\texamplecorp__9\tExample Corp\tData Engineer\tu\n")
+    assert gate.submit_check(JOB).startswith("OK")     # older than the cooldown
+    log.write_text(f"{days_ago(1)}\tsamplelabs__9\tSample Labs\tData Engineer\tu\n")
+    assert gate.submit_check(JOB).startswith("OK")     # another company
+
+
+def test_cooldown_setting(ready):
+    (ready / "submissions.log").write_text(f"{days_ago(30)}\texamplecorp__9\tExample Corp\tT\tu\n")
+    write_policy(ready, reapply_cooldown_days=14)
+    assert gate.submit_check(JOB).startswith("OK")
+    write_policy(ready, reapply_cooldown_days=None)
+    assert gate.submit_check(JOB).startswith("OK")
+    write_policy(ready, reapply_cooldown_days=0)
+    assert gate.submit_check(JOB).startswith("OK")
+    write_policy(ready, reapply_cooldown_days="soon")
+    with pytest.raises(config.ConfigError):            # the submit_check tool turns this into BLOCK
+        gate.submit_check(JOB)
+
+
+def test_template_cooldown_default():
+    facts = yaml.safe_load((paths.TEMPLATES / "facts.example.yaml").read_text())
+    assert facts["apply_policy"]["reapply_cooldown_days"] == gate.DEFAULT_COOLDOWN_DAYS == 90
+
+
+# ---------------------------------------------------------------- applications made outside job-pilot
+def test_log_outside_application_feeds_tracker_and_cooldown(ready):
+    out = gate.submit_log(company="Example Corp", title="Platform Engineer", url="https://example.com/j/7")
+    assert out == "logged manual__example-corp__platform-engineer"
+    row = tracker.get_row("manual__example-corp__platform-engineer")
+    assert row["status"] == "submitted" and row["ats"] == "manual" and row["url"] == "https://example.com/j/7"
+    assert gate.submit_log(company="Example Corp", title="Platform Engineer").startswith("already logged")
+    assert "already applied to Example Corp" in gate.submit_check(JOB)
+    # its outcome can be tracked like any other job
+    tracker.update(row["job_id"], {"status": "interview"})
+
+
+def test_log_needs_job_id_or_company_and_title(ready):
+    assert "company and title" in gate.submit_log()
+    assert "company and title" in gate.submit_log(company="Example Corp")
+    assert "company and title" in gate.submit_log("nope__1")
