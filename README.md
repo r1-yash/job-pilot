@@ -74,20 +74,35 @@ Prefer a page to a chat? Run `/job-pilot:job-search dashboard` (see [Dashboard](
 
 Claude gives you a link to a page on your own computer. Paste a job link there, or choose **Apply** beside a job, and the open Claude Code session works through the queue.
 
-| Part | What you can do |
+| Page | What you can do |
 |---|---|
-| **Queue** | Paste a link from a supported board, follow progress, and deal with whatever needs you |
-| **Jobs** | Search and sort your jobs, and queue one |
+| **Home** | Paste job links or type any request. Find new jobs, rate them, or apply to the best few with one button. Watch progress and answer what Claude asks |
+| **Jobs** | Search and filter your jobs, read why each got its rating, open its resume and form answers, and apply to one or several |
 | **Applications** | Record interviews, offers and rejections, each with its date, and add applications you made yourself |
-| **Answers** | Fill in facts that forms ask for and your profile lacks |
-| **Tokens** | See roughly what each job and each day used |
+| **Profile** | Fill in facts that forms ask for and your profile lacks |
+| **Usage** | See roughly how many tokens each job and each day used |
 
-- **Queueing a job doesn't submit it.** The [auto-submit](#auto-submit) checks still decide. With auto-submit off, each form waits in its own browser tab. Submit it, then choose **I submitted it**.
+- **Queueing a job doesn't submit it.** The [auto-submit](#auto-submit) checks still decide. With auto-submit off, the filled form waits in the browser window. Submit it, then choose **I submitted it**. The browser has one tab, so other jobs are prepared meanwhile and filled in after that.
 - **It needs an open session.** The page stops when Claude Code closes. Your data and the queue are kept. Run the command again for a new link.
-- **Permission prompts stay in the terminal.** The page tells you when one is waiting. For fewer prompts, choose "don't ask again" for job-pilot's tools. Claude's clicks in the browser then run without asking you, but the submit checks still apply.
+- **Permission prompts stay in the terminal.** The page tells you when one is waiting. See [Fewer interruptions](#fewer-interruptions).
 - **Only one session works the queue**, because all sessions share one `upload/` folder.
 - **If a session closes just as it was submitting**, the page asks you whether the application was sent before anything is tried again.
-- **It is private.** The page is reachable only from your computer, with the key in its link, and loads nothing from the internet. It can't change your auto-submit settings.
+- **It is private.** The page is reachable only from your computer, with the key in its link, and loads nothing from the internet. It can't change your auto-submit settings: say those in Claude Code.
+
+### Fewer interruptions
+
+Two things decide how often you are asked:
+
+1. **Your settings.** Tell Claude "turn auto-submit on", "tick the consent boxes for me" or "read the email codes for me". See [Auto-submit](#auto-submit).
+2. **Permission prompts.** To stop them for job-pilot, add this to `.claude/settings.local.json` in the folder where you run it:
+
+```json
+{ "permissions": { "allow": ["mcp__plugin_job-pilot_job-pilot", "mcp__plugin_job-pilot_pilotfish"] } }
+```
+
+Claude then uses job-pilot and clicks in its browser without asking. The submit checks still apply.
+
+You are still asked about a fact your profile lacks, a CAPTCHA or login, and a statement that you wrote the answers yourself when Claude wrote some.
 
 **Token counts** come from the session logs Claude Code keeps on your computer (`~/.claude/projects`). job-pilot looks through them for its own work and saves only dates, model names, job IDs and totals. They are approximate: if one message asks for job-pilot work and something else, all of it counts, and some setup replies are missed. "Re-read" is earlier chat that Claude goes over again, so it stays lower if the dashboard has its own session.
 

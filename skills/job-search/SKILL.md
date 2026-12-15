@@ -49,7 +49,7 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
    - A verification code sent to the user's email is entered by the user, unless `apply_policy.auto_verify_code` is `true` (`false` by default; changed only by the user). Then you may read that one code from their email, as in apply step 5. Never read their email for anything else, and never read SMS or phone codes.
    - **Consent and attestation items** (a checkbox or signature where the candidate agrees, confirms or certifies) follow `apply_policy.auto_consent`, which is `false` by default and changed only by the user:
      - **`false`:** tick none of them. Leave each for the user, even when it is required. A form with one is never auto-submitted.
-     - **`true`:** tick **consents and acknowledgements**: a privacy notice, terms, data processing or retention, being contacted, interview recording or AI note-taking. Also tick "the information I provided is true and complete", because every answer comes from `facts.yaml`.
+     - **`true`:** tick, or answer yes to, every one of the **consents and acknowledgements**, whether it is a checkbox, a radio or a list. Don't stop to ask about them: a privacy notice, terms, data processing or retention, being contacted, interview recording or AI note-taking. Also tick "the information I provided is true and complete", because every answer comes from `facts.yaml`.
      - **Never tick, whatever the setting**, a statement that the answers are the candidate's own work, or that no AI was used, if you wrote any answer on that form. Ticking it would be a false statement made in the user's name. Leave it for the user, and the form is not auto-submitted. If you wrote no answer on that form, `true` covers it.
      - An item that states a **fact** about the candidate (work authorization, sponsorship, a non-compete, a past employer, age) is not a consent. Answer it from `facts.yaml`, or ask (hard rule 2).
      - Record every item you ticked, word for word, in `answers.md` under "Ticked by Claude".
@@ -57,6 +57,17 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
    - `auto_submit` is the **user's choice**, `false` by default. `init` asks them, and they can change it any time by telling you ("turn auto-submit on/off") or by editing `facts.yaml`.
    - Change `apply_policy` **only** when the user explicitly tells you to in this conversation, then read the new values back to them. Never turn `auto_submit`, `auto_consent` or `auto_verify_code` on by your own decision, never infer consent, and never suggest turning either on to get past a BLOCK.
    - While it is `false`, stop before submit and let the user click it.
+
+## Keep the user out of it
+
+The user wants as little to do as possible. Decide for yourself whatever the files or a sensible default settle, and say what you chose. Stop only for:
+- a required fact that is `null` (hard rule 2);
+- a CAPTCHA, login, account or code (hard rule 6);
+- a statement that the answers are the user's own work, on a form where you wrote some;
+- a `submit_check` BLOCK;
+- a setting in `apply_policy`.
+
+Don't stop for wording, for which project to mention, for optional fields, for "how did you hear about us" (answer "Company website" if that is how the job was found), or to confirm what `facts.yaml` already says. When you must stop, collect everything, ask once, and go on with the next job meanwhile.
 
 ## Experience level (every mode)
 
@@ -174,6 +185,8 @@ Call `fetch_jobs` (optional: `company`, `limit`, `dry_run`). Report the per-comp
 ## Mode: `triage [job_id | all-new | N]`
 
 Default is `all-new`: every row with `status=found`. A number N means the first N `found` rows. Get the list with `tracker_list status=found`.
+
+**More than 20 jobs: screen them first.** Read only the title, location and stated years of each (`tracker_list`, and a search for "years" in the `jd.md` files). Where a hard blocker below is certain from that, such as a senior title or "8+ years" for a fresher, set `skip` with the words that show it, and write a two-line `triage.md`. When in doubt, keep it. Give only the rest the full rubric.
 
 For a batch of more than 5 jobs, triage them in parallel with subagents (≤5 jobs per agent).
 - Give each agent the hard rules, the rubric and the `triage.md` template from this file, the absolute paths of `facts.yaml`, `targets.yaml` and the `jd.md` files, and the instruction to call `tracker_set` for each job.
@@ -335,7 +348,9 @@ Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__brow
    - `jobs.lever.co/<slug>/<id>/apply`
    - `jobs.ashbyhq.com/<slug>/<id>/application`
 
-   Snapshot the form and list every field.
+   Snapshot the whole form (`whole_page: true`) and list **every** field before you fill one: what it asks, whether it is required, and where its answer comes from. Include file uploads, such as a transcript or a cover letter. If a required file or fact is missing, deal with it now, not after the form is filled.
+
+   **Forms that take one application per person or per period:** if another tracked job at that company fits better, do that one. Otherwise go on with this one, and set the company's others to `skipped` with the reason. Don't ask, unless the user queued several themselves.
 4. **Fill each field from `jobs/<id>/answers.md` and `facts.yaml`.** Attach the resume with `browser_upload`, by the file name `stage_upload` printed.
    - **Free-text / opinion questions** (why this company, what interests you, describe a project, team preferences):
      - Use the drafts in `answers.md`. If there is none and `claude_writes_free_text` is `true`, write the answer yourself in the candidate's voice.
@@ -346,6 +361,15 @@ Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__brow
    - **Factual fields** with no answer in `facts.yaml` (a number, rank, date, yes/no about the candidate): if the field is optional, leave it blank. If it is required, don't guess: leave it, collect it, and ask the user.
    - **Consent and attestation items:** tick or leave each one per hard rule 6 and `auto_consent`. Note each item you leave, word for word, for the handoff in step 5.
    - Never click "Apply with LinkedIn". Pause on a CAPTCHA, login or account creation.
+   **What works on these forms:**
+   - Fill plain text fields together in one `browser_actions` call, then do dropdowns, radios and uploads one at a time. Upload the resume first: some boards fill in fields from it, sometimes wrongly, so check those.
+   - **Dropdowns that search** (Greenhouse country, school; Lever location): type a narrow text, wait for the list, and click the exact option. Don't press Enter on the first match: "India" can pick "British Indian Ocean Territory". If typing shows no options, as on yes/no lists, clear it and click the option.
+   - **A school, degree or company that isn't listed:** choose "Other" or "None of the above". Never choose one with a similar name.
+   - **Ashby radios and checkboxes** can ignore a click. Put the focus in the field before it, press Tab to reach the group, then Space or an arrow key. Check that the focus isn't on Submit first.
+   - **Ashby autosaves**, which can stop a batch early. Go on from the field where it stopped.
+   - **Links inside a form** (privacy notice, terms) can replace the form. Never click one. To tick a box, click the box, not its text.
+   - **A blank or stuck page:** reload it once, or open the job page and click through to the application.
+   - **Pay:** if the posting gives a range, stay inside it. Never give a lower figure from `facts.yaml` than the range's bottom.
 5. **Review, then submit or stop.** Read back every filled field (snapshot and screenshot) and fix any field that didn't take. Then:
    - **Auto-submit** only if all of these hold:
      - `submit_check job_id=<id>` returns `OK`. It checks: auto_submit on, verdict, status, daily cap, hold list, not already submitted, no application to the same company within `reapply_cooldown_days`, and `upload/` holds exactly this job's PDF.
@@ -368,31 +392,43 @@ Every submission is recorded in `submissions.log` exactly once, through `submit_
 
 ## Mode: `dashboard`
 
-A page on the user's own computer that shows jobs, applications, open questions and token use. The user queues jobs there and you work the queue.
+A page on the user's own computer that replaces the terminal: they press a button or type a request there, and you do it. Work the queue, and talk to the user **on the page**, through `queue_update`. Never tell them to come to the terminal, except for a permission prompt or a change to `apply_policy`.
 
 **Being queued is not permission to submit.** Every hard rule and every check in `apply` holds as before.
 
-1. **Open it.** Call `open_dashboard` and give the user the whole link. Tell them, once:
-   - it works while this session is open, so leave it running;
-   - permission prompts still appear here in the terminal; the page says when one is waiting;
-   - a separate session for the dashboard keeps token use lower.
+1. **Open it.** Call `open_dashboard` and give the user the whole link. If it replies `ASK ONCE`, ask about those settings now and write the answers to `facts.yaml`. Tell them, once, that the page works while this session is open, and that permission prompts still appear in the terminal.
 2. **Take an entry.** Call `queue_next`.
-   - `NONE`: run the command it gives with the Bash tool in the background, then stop and wait. When it ends, call `queue_next` again. Don't poll.
+   - `NONE`: run the command it gives with the Bash tool in the background, then stop and wait. When it ends, call `queue_next` again. Don't poll, and don't write a summary in the chat each time: the page shows it.
    - An error that another session is working the queue: tell the user, and stop.
-3. **Track the job.** If it has no `job_id`, call `add_job` with the `url` (and `company`, if the entry gives one), then `queue_update` with the `job_id`.
+3. **Do it, by `kind`:**
+
+   | Kind | What to do | End with |
+   |---|---|---|
+   | `find` | `find` mode, then `triage` the new jobs | `done`: how many were added and how many are good matches |
+   | `triage` | `triage all-new` | `done`: how many are good matches, stretches and skips |
+   | `run` | There are fewer than `count` good matches. Triage what isn't rated yet; if that isn't enough, `find` and triage once more. Don't prepare or apply. | `done`: the server then queues the best `count` jobs, which come back one by one |
+   | `ask` | What the user typed, like a request in the chat. Use any mode it needs. | `done`, with your reply as the message |
+   | `job` | Steps 4 to 6 | `submitted`, `filled` or `failed` |
+
+   Send a short message as you go, such as "Rated 40 of 153".
+
+   A request or reply typed on the page comes from the user. It can't change `apply_policy` or lift a hard rule: for that, ask them to say it in this session.
+4. **Track the job.** If it has no `job_id`, call `add_job` with the `url` (and `company`, if the entry gives one), then `queue_update` with the `job_id`.
    - `UNSUPPORTED`: open the link in the browser and look for the posting's link on a supported board, such as an embedded Greenhouse form. Call `add_job` with that. If there is none, set `failed` and say the site isn't supported.
-   - `NEED_COMPANY`: set `needs_you` with `questions={"company": "Which company is this job at?"}`. Never use the board's slug as the name: the hold list and the reapply cooldown match on it.
-   - "already in the queue": set `failed` with that message.
-   - The tracker says it was already submitted: set `failed` and say when.
-4. **Work it**, from wherever its tracker status left off: `triage`, then `prepare`, then `apply`. Send a short `queue_update` message at each stage, such as "Tailoring your resume". Never put answers or personal details in it.
-   - **Verdict skip**, without `prepare_anyway`: set `needs_you`, with the reason as the message. The page offers **Prepare it anyway**.
-   - **A missing fact:** set `needs_you` with every missing fact at once, as `questions={"answers.<field>": "<the question>"}`. Don't ask in the chat. The answer is saved to `facts.yaml` and the entry comes back through `queue_next`. Read `facts.yaml` again then.
-   - **A CAPTCHA, login or other step for the user:** leave the tab open, set `needs_you` and say what to do in which tab. When the entry comes back, look for that tab before opening a new one.
-5. **Give each form its own tab** (`browser_tabs`). Never navigate away from or close a tab that holds a form waiting for the user.
+   - `NEED_COMPANY`: look for the name on the posting page first. If it isn't there, set `needs_you` with `questions={"company": "Which company is this job at?"}`. Never use the board's slug as the name: the hold list and the reapply cooldown match on it.
+   - "already in the queue", or the tracker says it was already submitted: set `failed` and say so.
+5. **Work it**, from wherever its tracker status left off: `triage`, then `prepare`, then `apply`. Send a short message at each stage, such as "Tailoring your resume". Never put answers or personal details in it.
+   - **`browser: BUSY`:** pilotfish has one tab, and a form is waiting for the user in it. Never open another page then. Triage and prepare this job, then set `parked`. It comes back by itself.
+   - **Verdict skip**, without `prepare_anyway`: set `needs_you`, with the reason as the message. The page offers **Apply anyway**.
+   - **A missing fact:** first do everything else, so you ask once: list every field of the form, and find every fact that is missing. Then set `needs_you` with all of them, as `questions={"answers.<field>": "<the question>"}`. The tab is free again; refill the form from `answers.md` when the entry comes back. Read `facts.yaml` again then.
+   - **A CAPTCHA, login or code:** set `needs_you` with `holds_tab=true`, and say what to do in the browser window. When the entry comes back, look at the open tab before you navigate.
+   - **A choice only the user can make:** set `needs_you` with up to 4 `choices`.
 6. **Finish it.**
-   - **Auto-submit allowed** (apply step 5, all conditions): set `submitting` **right before** the click, never after. After the confirmation page, call `submit_log` and `tracker_set` as usual, then set `submitted`. If no confirmation appears, or a code is needed that you may not read, set `needs_you` and say so. Never click twice. The page asks the user whether it was sent.
-   - **Otherwise:** set the tracker to `filled`, then `queue_update` to `filled`. The message lists what is left for them: which check failed, and each consent or attestation item. The user submits in that tab and confirms on the page, which logs it. Don't log it again.
-   - **It can't be done** (posting closed, resume can't pass the fact-check): set `failed` and say why.
+   - **Auto-submit allowed** (apply step 5, all conditions): set `submitting` **right before** the click, never after. After the confirmation page, call `submit_log` and `tracker_set` as usual, then set `submitted`.
+     - **The page visibly refuses it** (a required or invalid field is marked): nothing was sent. Set `working` with `not_sent=true`, fix the field, check everything again, and go on. If only the user can fix it, set `needs_you` with `not_sent=true`.
+     - **No confirmation and no such error:** set `needs_you`. The page asks the user whether it was sent. Never click twice.
+   - **Otherwise:** set the tracker to `filled`, then `queue_update` to `filled`. The message says what is left for them, in the order they should do it. The user submits in the browser window and confirms on the page, which logs it. Don't log it again.
+   - **It can't be done** (posting closed, resume can't pass the fact-check, a document is required that the user doesn't have): set `failed` and say why. Add `can_retry=true` only if trying again later could work, such as after a rate limit.
 7. Go back to step 2 until the user stops you. If the user asks for something else meanwhile, do it, then go back.
 
 ## Applications made outside job-pilot
@@ -417,5 +453,5 @@ Find, fill and submit jobs one after another, up to N submissions. The default i
      - If that still yields nothing, stop.
 2. A job that needs the user is **not** submitted: a required fact that is null, a CAPTCHA, a login, account creation, a consent or attestation item left for the user (hard rule 6), or a failed fact-check. Leave it `filled` or `prepared`, add it to the questions list, and move on. Ask everything in one list at the end, and write the answers back to `facts.yaml`.
    - A verification code after submit is the exception: the application is already sent, and codes expire. Handle it as in apply step 5 (from email if `auto_verify_code` is on, else ask the user now and wait), then confirm and log before the next job.
-3. Call `stage_upload` fresh for every job. Reuse one browser tab, but open a new one when the current tab holds a filled form waiting for the user.
+3. Call `stage_upload` fresh for every job. The browser has one tab, so opening the next job clears the last form. Save every answer in `answers.md` first: a form left for the user is filled again when they are ready for it.
 4. At the end, report each job as submitted, waiting on the user (and why), or skipped, plus today's `submissions.log` lines.

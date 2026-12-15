@@ -5,7 +5,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 ## State
 
 - `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.2.0. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.2.0. v0.1.0 and v0.1.1 were never tagged. There is no git tag or GitHub release yet.
-- 263 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
+- 278 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
 - Workflow: commit on `main` by topic, run the tests and the scan, push directly. No pull requests.
@@ -55,7 +55,9 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - **History:** `tracker.update` and `append_new` add a line to `history.csv` when the status changes.
 - **Tokens:** Claude Code logs each message once per content block with the same usage (2,372 repeated IDs in a local check, none differing), so each ID counts once. Subagent logs carry the parent's `sessionId`. A message belongs to the queue entry being worked, else to the next job or step acted on in that turn. In two real sessions, about 70% of output tokens were job-pilot turns. A session forked from another repeats its earlier messages, so those count twice.
 - **Permission notice:** a `PermissionRequest` hook writes `permission.json`; `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `Stop` and `SessionEnd` remove it. `PostToolUse` on `queue_next` records which session works the queue.
-- **Design:** warm greys and ink; the one accent color is only for what needs the user. Light theme only.
+- **Tasks:** an entry's `kind` is job, find, triage, run or ask. `run` is turned into one entry per job by the server (`_expand`), and reaches the session only when too few good matches exist.
+- **One tab:** pilotfish's `browser_tabs` lists and switches tabs but can't open one. In the first live run a second form wiped the first. So a form waiting for the user holds the tab, and other jobs are prepared and `parked`.
+- **Design:** one command box on top, what needs the user in amber, green for actions. Light and dark follow the system.
 
 **Setup**
 - `init_workspace` creates the data folder from `templates/`.
@@ -111,7 +113,8 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
   1. The terminal's permission prompt still appears normally with the hook active.
   2. The hook fires for pilotfish tools and inside subagents.
   3. The banner clears after a denial. If the turn just stops, it may stay until the user's next message. Fallback: a `Notification` hook with the `permission_prompt` matcher.
-  4. The background wait wakes the session, and two jobs in a row end up filled in separate tabs.
+  4. The new tasks (find, rate, best N, ask), parking and `not_sent` in a live session. The background wait is known to work.
+- **Other documents** (a transcript, a cover letter file) can't be attached: `stage_upload` and `submit_check` allow only the resume. Such jobs end as failed.
 - **`add_job` on Workday and Workable** is tested only with made-up responses. Greenhouse, Lever, Ashby and SmartRecruiters were checked against real postings.
 - **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
 - **Filters can't combine** "entry-level anywhere" with "anything at home or remote" (finding 3).

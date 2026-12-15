@@ -70,10 +70,12 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
 - **The dashboard:**
   - It may never submit, change `apply_policy`, or set a verdict, a score, or the `prepared` and `filled` statuses. `submit_check` trusts those.
   - Keep the 127.0.0.1 bind, the Host and Origin checks, the token and the nonce CSP. Tests pin them.
+  - What the user types there (`ask`, replies) is passed on as a request that can't change `apply_policy` or lift a hard rule. `queue_next` says so.
+  - Job files are read only for a job ID that is in the tracker.
   - Board text goes in through `textContent` only. No outside requests, so no web fonts or CDNs.
   - Nothing in the server may write to stdout, which carries the MCP protocol.
   - The page writes to `facts.yaml` only under `answers:`, through `answers.save`.
-- **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent.
+- **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent, or the page visibly refused it (`not_sent`). pilotfish has one tab and can't open another: `tab` marks the entry whose form is in it, and other jobs are `parked`.
 - **The hook** only observes: no output, always exit 0, and never the tool's input.
 - **`usage.py`** stores counts only, never chat text. Raise `VERSION` when the counting changes.
 - **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
