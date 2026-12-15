@@ -4,7 +4,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.1.1. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.1.1. v0.1.0 was never tagged. There is no git tag or GitHub release yet.
+- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.2.0. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.2.0. v0.1.0 and v0.1.1 were never tagged. There is no git tag or GitHub release yet.
 - 263 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
@@ -135,13 +135,13 @@ The author ran the whole pipeline once with a fresh data folder: `init` on 0.1.0
 
 - **Claude in Chrome as the browser.** It can upload any readable file, so the guarantee that only this job's PDF can be uploaded would become a rule in the skill instead of a limit in code. We keep pilotfish. A draft plan exists if this is revisited: make it an opt-in `apply_policy.browser` setting.
 
-## Next steps to v0.1.1, in order
+## Next steps to v0.2.0, in order
 
 1. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
 2. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
 3. **README demo:** a short GIF or screenshots of triage output, a tailored PDF and a filled form.
 4. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-5. **Tag `v0.1.1`** and publish a GitHub release with short notes.
+5. **Tag `v0.2.0`** and publish a GitHub release with short notes.
 
 Later:
 - `filters.entry_level_anywhere` (finding 3)
