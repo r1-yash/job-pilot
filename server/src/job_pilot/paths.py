@@ -7,6 +7,7 @@ Layout of the data folder:
   facts.yaml         the candidate's facts: the only source of truth about them
   targets.yaml       companies to watch and title/location filters
   tracker.csv        one row per job (edit only through the tracker tools)
+  history.csv        one line per status change, with its date (written by the tracker)
   submissions.log    one line per submitted application
   jobs/<job_id>/     jd.md, meta.json, triage.md, resume.tex, <Name>_Resume.pdf, answers.md
   resume/master.tex  the approved master resume (path configurable: facts.yaml resume_tex)
@@ -47,6 +48,10 @@ def targets_path() -> Path:
 
 def tracker_path() -> Path:
     return home() / "tracker.csv"
+
+
+def history_path() -> Path:
+    return home() / "history.csv"
 
 
 def jobs_dir() -> Path:

@@ -294,3 +294,10 @@ def test_log_needs_job_id_or_company_and_title(ready):
     assert "company and title" in gate.submit_log()
     assert "company and title" in gate.submit_log(company="Example Corp")
     assert "company and title" in gate.submit_log("nope__1")
+
+
+def test_log_fields_stay_on_one_line(home):
+    write_policy(home)
+    gate.submit_log(company="Example\tCorp", title="Platform\r\nEngineer\u2028II", url=" https://example.com/j/8\t")
+    entries = gate.logged_entries(config.policy())
+    assert [e[2:] for e in entries] == [["Example Corp", "Platform Engineer II", "https://example.com/j/8"]]

@@ -234,6 +234,11 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")
 
 
+def _one_line(s) -> str:
+    """Collapse tabs and every kind of line break: submissions.log is tab-separated, one line each."""
+    return " ".join(str(s or "").split())
+
+
 def submit_log(job_id: str | None = None, company: str | None = None, title: str | None = None,
                url: str | None = None) -> str:
     """Log a submission. With job_id: a tracked job. With company and title instead: an application
@@ -241,11 +246,11 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
     outcome can be tracked, and it counts for the cooldown."""
     policy = config.policy()
     if not job_id:
-        company, title = (company or "").strip(), (title or "").strip()
+        company, title, url = _one_line(company), _one_line(title), _one_line(url)
         if not company or not title:
             return "ERROR: give a job_id, or company and title for an application made outside job-pilot."
         job_id = f"manual__{_slug(company)}__{_slug(title)}"
-        tracker.append_new([{"job_id": job_id, "company": company, "title": title, "url": (url or "").strip(),
+        tracker.append_new([{"job_id": job_id, "company": company, "title": title, "url": url,
                              "ats": "manual", "found_date": today(), "status": "submitted",
                              "notes": "applied outside job-pilot"}])
     row = tracker.get_row(job_id)
@@ -256,7 +261,7 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
     with tracker.locked(path):
         if is_logged(_read_log(path), job_id):
             return f"already logged: {job_id}"
-        line = "\t".join([today(), job_id, row["company"], row["title"], row["url"]]).replace("\n", " ")
+        line = "\t".join(_one_line(x) for x in (today(), job_id, row["company"], row["title"], row["url"]))
         with path.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
     return f"logged {job_id}"

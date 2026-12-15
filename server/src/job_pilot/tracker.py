@@ -6,10 +6,14 @@ and a shared lock object would be re-entrant across them. Writes go to a unique
 temp file in the same folder and are atomically renamed over the original.
 Reads take the lock too, so a reader never holds the file open during a replace
 (which fails on Windows).
+
+history.csv gets one line per status change (date, job_id, old status, new status), written under
+the tracker's lock, so `interview` then `rejected` keeps both dates.
 """
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import io
 import os
 import tempfile
@@ -28,6 +32,7 @@ FIELDS = [
 VERDICTS = {"apply", "stretch", "skip", ""}
 STATUSES = {"found", "triaged", "prepared", "filled", "submitted", "skipped",
             "rejected", "interview", "offer"}
+HISTORY_FIELDS = ["date", "job_id", "old_status", "new_status"]
 LOCK_TIMEOUT = 60
 
 
@@ -70,6 +75,32 @@ def _write(path: Path, fields: list[str], rows: list[dict]) -> None:
     atomic_write_text(path, buf.getvalue())
 
 
+def _record(changes: list[tuple[str, str, str]]) -> None:
+    """Append (job_id, old, new) status changes to history.csv. Call with the tracker lock held."""
+    changes = [c for c in changes if c[1] != c[2]]
+    if not changes:
+        return
+    path = paths.history_path()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    if not path.exists():
+        w.writerow(HISTORY_FIELDS)
+    today = dt.date.today().isoformat()
+    w.writerows([today, *c] for c in changes)
+    with path.open("a", newline="", encoding="utf-8") as f:
+        f.write(buf.getvalue())
+
+
+def read_history() -> list[dict]:
+    """Every recorded status change, oldest first."""
+    with locked(paths.tracker_path()):
+        path = paths.history_path()
+        if not path.exists():
+            return []
+        with path.open(newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+
+
 def read_rows() -> list[dict]:
     path = paths.tracker_path()
     with locked(path):
@@ -108,8 +139,10 @@ def update(job_id: str, updates: dict[str, str]) -> dict:
         clean = validate(fields, updates)
         for r in rows:
             if r["job_id"] == job_id:
+                old = r.get("status") or ""
                 r.update(clean)
                 _write(path, fields, rows)
+                _record([(job_id, old, r.get("status") or "")])
                 return dict(r)
     raise TrackerError(f"job_id {job_id!r} not in tracker.csv")
 
@@ -128,6 +161,7 @@ def append_new(new_rows: list[dict]) -> list[dict]:
             added.append({f: r.get(f, "") for f in fields})
         if added:
             _write(path, fields, rows + added)
+            _record([(r["job_id"], "", r.get("status") or "") for r in added])
         return added
 
 

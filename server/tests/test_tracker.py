@@ -113,3 +113,36 @@ def test_data_dir_default_when_unexpanded(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("JOB_PILOT_HOME", "${user_config.job_pilot_home}")
     assert paths.home() == (tmp_path / "job-pilot").resolve()
+
+
+# ---------------------------------------------------------------- status history
+def changes() -> list[tuple[str, str, str]]:
+    return [(h["job_id"], h["old_status"], h["new_status"]) for h in tracker.read_history()]
+
+
+def test_history_has_one_line_per_status_change(home):
+    import datetime as dt
+    j = seed(1)[0]
+    tracker.update(j, {"status": "submitted"})
+    tracker.update(j, {"notes": "no status here"})
+    tracker.update(j, {"status": "submitted"})          # unchanged
+    tracker.update(j, {"status": "interview"})
+    tracker.update(j, {"status": "rejected"})
+    assert changes() == [(j, "", "found"), (j, "found", "submitted"),
+                         (j, "submitted", "interview"), (j, "interview", "rejected")]
+    assert {h["date"] for h in tracker.read_history()} == {dt.date.today().isoformat()}
+
+
+def test_history_starts_late_for_an_existing_tracker(home):
+    j = seed(1)[0]
+    (home / "history.csv").unlink()                     # a data folder from before history existed
+    assert tracker.read_history() == []
+    tracker.update(j, {"status": "offer"})
+    assert changes() == [(j, "found", "offer")]
+
+
+def test_history_keeps_every_concurrent_change(home):
+    ids = seed()
+    with ThreadPoolExecutor(max_workers=N) as pool:
+        list(pool.map(lambda j: tracker.update(j, {"status": "triaged"}), ids))
+    assert sorted(c[0] for c in changes() if c[2] == "triaged") == ids
