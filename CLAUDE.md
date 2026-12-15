@@ -4,13 +4,14 @@ Instructions for working on the job-pilot plugin itself. The plugin's runtime be
 
 ## What this repo is
 
-A Claude Code plugin. It has four parts:
+A Claude Code plugin. Its parts:
 
 - `skills/job-search/SKILL.md`: the `/job-pilot:job-search` skill. It holds the modes (init, doctor, find, triage, status, prepare, apply, run, dashboard), the hard rules, the triage rubric and the templates.
 - `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 16 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, stage_upload, submit_check, submit_next, submit_log, add_job, open_dashboard, queue_next and queue_update. It also serves the dashboard page (`dashboard.py`, `dashboard.html`).
 - `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and the pilotfish browser. Both are pointed at `${user_config.job_pilot_home}/upload`.
 - `THIRD_PARTY_NOTICES.md`: the license of BoardUI, whose look the dashboard adapts. Keep it while that styling is used.
+- `docs/dashboard.png`: the picture in the README. Retake it when the page's look changes, with made-up jobs only, never from a real data folder.
 
 User data never lives in this repo. It is kept in the folder the user picks as `job_pilot_home` (default `~/job-pilot`).
 
@@ -75,6 +76,7 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - Job files are read only for a job ID that is in the tracker.
   - Board text goes in through `textContent` only. No outside requests, so no web fonts or CDNs.
   - It stays one HTML file with no framework and no build step. Style goes in the nonce `<style>` block: the CSP blocks inline `style` attributes.
+  - Hover text on chart marks uses `data-tip`, which shows at once and works by touch. The browser's own `title` text is too slow for small marks.
   - Nothing in the server may write to stdout, which carries the MCP protocol. A program it starts (`_open_file`: the browser, a PDF viewer) gets no stdout either. Tests replace `_open_file`, so they never open anything.
   - The page writes to `facts.yaml` only under `answers:`, through `answers.save`.
 - **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent, or the page visibly refused it (`not_sent`). pilotfish has one tab and can't open another: `tab` marks the entry whose form is in it, and other jobs are `parked`.

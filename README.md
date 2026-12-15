@@ -6,6 +6,10 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 
 **Status: v0.3, early.** It runs on your own machine, inside your own Claude Code. See [Known limitations](#known-limitations).
 
+![The job-pilot dashboard: a box for job links and requests, a question from Claude, a grid of applications per day, and a job in progress](docs/dashboard.png)
+
+*The [dashboard](#dashboard), shown with made-up jobs.*
+
 | Step | What happens |
 |---|---|
 | **Find** | Pulls new postings from company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday) and filters them by title and location. No LinkedIn. |
@@ -76,7 +80,7 @@ A page on your own computer opens in your browser. Press a button, paste a job l
 
 | Page | What you can do |
 |---|---|
-| **Home** | Paste job links or type any request. Find new jobs, rate them, or apply to the best few with one button. Watch progress, answer what Claude asks, and see how many applications went out each day of the last year |
+| **Home** | Paste job links or type any request. Find new jobs, rate them, or apply to the best few with one button. Watch progress, answer what Claude asks, and see how many applications went out each day of the last year (point at a day for its count) |
 | **Jobs** | Search and filter your jobs, read why each got its rating, open its resume and form answers, and apply to one or several |
 | **Applications** | Record interviews, offers and rejections, each with its date, and add applications you made yourself |
 | **Profile** | Fill in facts that forms ask for and your profile lacks |

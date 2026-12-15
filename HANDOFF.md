@@ -58,7 +58,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - **Tasks:** an entry's `kind` is job, find, triage, run or ask. `run` is turned into one entry per job by the server (`_expand`), and reaches the session only when too few good matches exist.
 - **One tab:** pilotfish's `browser_tabs` lists and switches tabs but can't open one. In the first live run a second form wiped the first. So a form waiting for the user holds the tab, and other jobs are prepared and `parked`. A form known to need the user is parked too, and done last.
 - **`best_jobs`** (for `run` and the page's Best matches) asks `gate.problems` about everything but auto-submit, the cap and the status. It takes one job per company and leaves out jobs that failed for good.
-- **Design:** the look is adapted from BoardUI (MIT, `THIRD_PARTY_NOTICES.md`). Its React and Tailwind code isn't used, so the page stays one file with no build step. The grid of applications per day is our own, and counts the dates in the submissions log.
+- **Design:** the look is adapted from BoardUI (MIT, `THIRD_PARTY_NOTICES.md`). Its React and Tailwind code isn't used, so the page stays one file with no build step. The grid of applications per day is our own, and counts the dates in the submissions log. Pointing at or tapping a day shows its count (`data-tip`).
 
 **Setup**
 - `init_workspace` creates the data folder from `templates/`.
@@ -123,11 +123,12 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 
 ## Known gaps
 
-- **The 0.3.0 dashboard is untested in a live Claude Code session** (see the second live run for 0.2.0). Still to check with the plugin installed:
+- **The dashboard is only partly tested in a live Claude Code session.** Finding jobs, rating a large batch, Apply to the best (it queued one job per company, up to the daily limit) and skipping a job on request have worked live since 0.3.0. Still to check with the plugin installed:
   1. The terminal's permission prompt still appears normally with the hook active.
   2. The hook fires for pilotfish tools and inside subagents.
   3. The banner clears after a denial. If the turn just stops, it may stay until the user's next message. Fallback: a `Notification` hook with the `permission_prompt` matcher.
-  4. The new tasks (find, rate, best N, ask), parking and `not_sent` in a live session. The background wait works.
+  4. Parking and `not_sent`.
+  5. A whole Apply to the best run, through to the last job.
 - **Other documents** (a transcript, a cover letter file) can't be attached: `stage_upload` and `submit_check` allow only the resume. Such jobs end as failed.
 - **`add_job` on Workday and Workable** is tested only with made-up responses. Greenhouse, Lever, Ashby and SmartRecruiters were checked against real postings.
 - **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
@@ -157,7 +158,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 1. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
 2. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
 3. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
-4. **README demo:** a short GIF or screenshots of the dashboard, triage output, a tailored PDF and a filled form.
+4. **README demo:** the dashboard picture is in (`docs/dashboard.png`, made-up jobs). Still useful: a short GIF, or pictures of triage output, a tailored PDF and a filled form.
 5. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
 6. **Tag the release** and publish a GitHub release with short notes.
 
