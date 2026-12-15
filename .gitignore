@@ -6,6 +6,14 @@ tracker.csv
 tracker.csv.lock
 submissions.log
 submissions.log.lock
+history.csv
+queue.json
+queue.wake
+queue.session
+permission.json
+usage.json
+*.lock
+!server/uv.lock
 jobs/
 resume/
 upload/
@@ -28,6 +36,9 @@ __pycache__/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Design tool output
+.hallmark/
 
 # OS / editor
 .DS_Store
