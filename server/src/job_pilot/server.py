@@ -254,10 +254,11 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
 @tool
 def open_dashboard() -> str:
     """Start the local dashboard (jobs, apply queue, applications, open questions, token use) and return its
-    link. It runs on this computer only, inside this server, and stops when Claude Code closes. Calling it
+    link. It also opens in the user's browser, unless it is open there already. It runs on this computer only, inside this server, and stops when Claude Code closes. Calling it
     again returns the same link. Give the user the whole link: the part after # is its key."""
     try:
         link = f"Dashboard: {dashboard.start()}"
+        link += "\nOpened in the browser." if dashboard.show() else "\nThe browser could not be opened: give the user the link."
         policy = config.policy(config.facts(required=False))
         unasked = [k for k in ("auto_consent", "auto_verify_code") if policy and k not in policy]
         if unasked:

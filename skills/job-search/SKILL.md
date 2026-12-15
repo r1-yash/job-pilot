@@ -396,7 +396,7 @@ A page on the user's own computer that replaces the terminal: they press a butto
 
 **Being queued is not permission to submit.** Every hard rule and every check in `apply` holds as before.
 
-1. **Open it.** Call `open_dashboard` and give the user the whole link. If it replies `ASK ONCE`, ask about those settings now and write the answers to `facts.yaml`. Tell them, once, that the page works while this session is open, and that permission prompts still appear in the terminal.
+1. **Open it.** Call `open_dashboard`. It opens the page in the user's browser; give them the whole link too, in case it didn't. If it replies `ASK ONCE`, ask about those settings now and write the answers to `facts.yaml`. Tell them, once, that the page works while this session is open, and that permission prompts still appear in the terminal.
 2. **Take an entry.** Call `queue_next`.
    - `NONE`: run the command it gives with the Bash tool in the background, then stop and wait. When it ends, call `queue_next` again. Don't poll, and don't write a summary in the chat each time: the page shows it.
    - An error that another session is working the queue: tell the user, and stop.

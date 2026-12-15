@@ -72,7 +72,7 @@ Prefer a page to a chat? Run `/job-pilot:job-search dashboard` (see [Dashboard](
 /job-pilot:job-search dashboard
 ```
 
-Claude gives you a link to a page on your own computer. Paste a job link there, or choose **Apply** beside a job, and the open Claude Code session works through the queue.
+A page on your own computer opens in your browser. Paste a job link there, or choose **Apply** beside a job, and the open Claude Code session works through the queue.
 
 | Page | What you can do |
 |---|---|
@@ -83,6 +83,7 @@ Claude gives you a link to a page on your own computer. Paste a job link there, 
 | **Usage** | See roughly how many tokens each job and each day used |
 
 - **Queueing a job doesn't submit it.** The [auto-submit](#auto-submit) checks still decide. With auto-submit off, the filled form waits in the browser window. Submit it, then choose **I submitted it**. The browser has one tab, so other jobs are prepared meanwhile and filled in after that.
+- **One command for everything.** From your terminal, `claude "/job-pilot:job-search dashboard"` starts Claude Code and opens the page.
 - **It needs an open session.** The page stops when Claude Code closes. Your data and the queue are kept. Run the command again for a new link.
 - **Permission prompts stay in the terminal.** The page tells you when one is waiting. See [Fewer interruptions](#fewer-interruptions).
 - **Only one session works the queue**, because all sessions share one `upload/` folder.

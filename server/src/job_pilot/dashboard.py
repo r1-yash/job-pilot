@@ -22,6 +22,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -141,7 +142,7 @@ def _open_file(path: str) -> None:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", path], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError as e:
-        raise BadRequest(f"The PDF could not be opened. It is at {path}") from e
+        raise BadRequest(f"It could not be opened: {path}") from e
 
 
 def do_retry(b: dict) -> None:
@@ -252,6 +253,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path != "/api/state":
             self._json(404, {"error": "not found"})
         elif self._authorized():
+            self.server.seen = time.monotonic()
             self._run(state)
 
     def do_POST(self) -> None:
@@ -287,6 +289,7 @@ class Dashboard(ThreadingHTTPServer):
 
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
+        self.seen: float | None = None                  # when an open page last asked for data
         self.token = secrets.token_urlsafe(32)
         self.address = f"127.0.0.1:{self.server_address[1]}"
 
@@ -310,3 +313,19 @@ def start() -> str:
             _running = Dashboard()
             threading.Thread(target=_running.serve_forever, name="dashboard", daemon=True).start()
         return _running.link
+
+
+PAGE_GONE = 10                                          # seconds; an open page asks every 3
+
+
+def show() -> bool:
+    """Open the page in the user's browser, unless it is open already. False if it couldn't be opened.
+    A page in a background tab stops asking, so it may be opened a second time."""
+    start()
+    if _running.seen is not None and time.monotonic() - _running.seen < PAGE_GONE:
+        return True
+    try:
+        _open_file(_running.link)
+        return True
+    except (BadRequest, OSError):
+        return False

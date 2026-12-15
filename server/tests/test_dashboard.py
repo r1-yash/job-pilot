@@ -19,6 +19,7 @@ def web(home, monkeypatch, tmp_path):
     shutil.copy(paths.TEMPLATES / "facts.example.yaml", home / "facts.yaml")
     tracker.append_new([make_row(JOB, title="<img src=x onerror=alert(1)>"), make_row("examplecorp__2")])
     monkeypatch.setattr(dashboard, "_running", None)
+    monkeypatch.setattr(dashboard, "_open_file", lambda path: None)      # tests never open a browser
     link = dashboard.start()
     yield Client(link, home)
     dashboard._running.shutdown()
@@ -58,7 +59,7 @@ class Client:
 # ---------------------------------------------------------------- who may ask
 def test_listens_on_this_computer_only(web):
     assert dashboard._running.server_address[0] == "127.0.0.1"
-    assert dashboard.start().endswith(web.token) and server.open_dashboard().endswith(web.token)   # one page, one link
+    assert dashboard.start().endswith(web.token) and web.token in server.open_dashboard()   # one page, one link
 
 
 @pytest.mark.parametrize("headers", [
@@ -200,3 +201,23 @@ def test_settings_missing_from_an_old_profile_are_asked_for(web):
     assert "ASK ONCE" not in server.open_dashboard()
     (web.home / "facts.yaml").write_text(yaml.safe_dump({"apply_policy": {"auto_submit": True}}))
     assert "auto_consent or auto_verify_code" in server.open_dashboard()
+
+
+def test_opens_the_browser_once(web, monkeypatch):
+    opened = []
+    monkeypatch.setattr(dashboard, "_open_file", opened.append)
+    assert "Opened in the browser" in server.open_dashboard() and opened == [dashboard.start()]
+    web.state()                                                         # the page is open and asking for data
+    server.open_dashboard()
+    assert len(opened) == 1
+    dashboard._running.seen -= 60                                       # it was closed
+    server.open_dashboard()
+    assert len(opened) == 2
+
+
+def test_the_link_is_given_when_no_browser_opens(web, monkeypatch):
+    def fail(path):
+        raise dashboard.BadRequest("no browser")
+    monkeypatch.setattr(dashboard, "_open_file", fail)
+    out = server.open_dashboard()
+    assert dashboard.start() in out and "could not be opened" in out
