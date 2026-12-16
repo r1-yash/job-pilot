@@ -39,6 +39,30 @@ jobs:
         env:
           JOB_PILOT_REQUIRE_TECTONIC: "1"
 
+  page:
+    name: Dashboard page is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      # Users get the committed build, so it must be what web/ builds to.
+      - name: Compare with the committed page
+        run: |
+          changed="$(git status --porcelain -- server/src/job_pilot/static)"
+          if [ -n "$changed" ]; then
+            echo "The committed page is out of date. Run npm ci && npm run build in web/, and commit server/src/job_pilot/static."
+            echo "$changed"
+            exit 1
+          fi
+
   validate:
     name: Plugin manifest
     runs-on: ubuntu-latest
