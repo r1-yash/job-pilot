@@ -5,6 +5,10 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 [![CI](https://github.com/r1-yash/job-pilot/actions/workflows/ci.yml/badge.svg)](https://github.com/r1-yash/job-pilot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+### 78 applications sent, 3 interviews and 1 assessment so far
+
+<sub>The author's own search for entry-level roles, 1 to 16 December 2026, using job-pilot and the script it grew from (70 of the applications were sent with the script). One person's results, not a promise.</sub>
+
 ![The job-pilot dashboard: a box for job links and requests, a question from Claude, a grid of applications per day, and a job in progress](docs/dashboard.png)
 
 | Step | What happens |
@@ -14,7 +18,9 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 | **Prepare** | Tailors your resume to the job, then fact-checks it against your master resume. |
 | **Apply** | Fills the form in a browser and attaches the PDF. It stops before submit unless you turn [auto-submit](#auto-submit) on. |
 
-It runs on your own machine, inside your own Claude Code. Status: v0.4, early.
+In the author's search, triage read 2,145 postings and ruled out most of them, so only the good fits got an application.
+
+It runs on your own machine, inside your own Claude Code. Status: v0.7, early.
 
 ## pilotfish vs Claude in Chrome
 
