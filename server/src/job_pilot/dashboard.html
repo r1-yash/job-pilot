@@ -401,8 +401,8 @@ function command() {
 }
 
 // ---------------------------------------------------------------- jobs
-const STATUS = { found: "Not rated", triaged: "Rated", prepared: "Resume ready", filled: "Form filled", submitted: "Applied", skipped: "Skipped", rejected: "Rejected", interview: "Interview", offer: "Offer" };
-const APPLIED = ["submitted", "interview", "rejected", "offer"];
+const STATUS = { found: "Not rated", triaged: "Rated", prepared: "Resume ready", filled: "Form filled", submitted: "Applied", skipped: "Skipped", replied: "Replied", rejected: "Rejected", interview: "Interview", offer: "Offer" };
+const APPLIED = ["submitted", "replied", "interview", "rejected", "offer"];
 const SHOW = { open: ["Open", j => !APPLIED.includes(j.status) && j.status !== "skipped"], good: ["Good matches", j => j.verdict === "apply" && !APPLIED.includes(j.status) && j.status !== "skipped"], stretch: ["Stretch", j => j.verdict === "stretch" && !APPLIED.includes(j.status) && j.status !== "skipped"], new: ["Not rated", j => j.status === "found"], skipped: ["Skipped", j => j.status === "skipped"], all: ["All", () => true] };
 if (!SHOW[view.show]) view.show = "open";
 const inQueue = id => S.queue.entries.find(e => e.job_id === id && !["submitted", "failed", "done"].includes(e.state));
@@ -412,7 +412,7 @@ function applyButton(j) {
   const b = el("button", { type: "button", class: "btn", "aria-label": `Apply to ${j.title} at ${j.company}`, onclick: () => act(b, "apply", { job_id: j.job_id }) }, "Apply"); return b;
 }
 const TAG = { apply: ["Good match", "lime"], stretch: ["Stretch", "yellow"], skip: ["Skip", "rose"] };
-const PROGRESS = { prepared: "cyan", filled: "cyan", submitted: "purple", interview: "lime", offer: "lime", rejected: "rose" };
+const PROGRESS = { prepared: "cyan", filled: "cyan", submitted: "purple", replied: "cyan", interview: "lime", offer: "lime", rejected: "rose" };
 const tag = (text, color) => el("span", { class: "tag " + (color || "") }, text);
 function jobRows() {
   const q = view.q.trim().toLowerCase(), down = sort[0] === "-" ? -1 : 1, val = sort.endsWith("fit") ? j => j.fit_score === "" ? -1 : +j.fit_score : j => (j.company + j.title).toLowerCase();
@@ -498,7 +498,7 @@ function applications() {
   if (!S.applications.length) return [el("h1", {}, "Applications"), outside, el("div", { class: "empty" }, el("h2", {}, "No applications yet"), el("p", {}, "They appear here once one is submitted, with the date and what came of it."))];
   return [el("h1", {}, "Applications"), ...activity(), outside, el("div", { class: "panel" }, el("table", {}, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
     const sel = el("select", { id: "o-" + a.job_id, class: "field", "aria-label": `Outcome at ${a.company}`, onchange: () => act(sel, "outcome", { job_id: a.job_id, status: sel.value }) },
-      [["submitted", "Waiting"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"]].map(([v, t]) => el("option", { value: v, selected: v === a.status }, t)));
+      [["submitted", "Waiting"], ["replied", "Replied"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"]].map(([v, t]) => el("option", { value: v, selected: v === a.status }, t)));
     const note = el("input", { id: "n-" + a.job_id, class: "field", type: "text", value: a.note, autocomplete: "off", "aria-label": `Note on ${a.company}`, onchange: () => { const v = note.value; note.defaultValue = v; act(null, "outcome", { job_id: a.job_id, note: v }); } });
     note.setAttribute("value", a.note);
     return el("tr", {}, el("td", {}, link(a.title, a.url, "name"), el("div", { class: "quiet" }, a.company),

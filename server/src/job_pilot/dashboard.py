@@ -29,7 +29,6 @@ from urllib.parse import urlsplit
 from . import answers, config, doctor, gate, paths, permission, queue, tracker, usage
 
 MAX_BODY = 64 * 1024
-OUTCOMES = ("submitted", "interview", "offer", "rejected")
 JOB_FIELDS = ("job_id", "company", "title", "location", "url", "verdict", "fit_score", "status", "notes", "found_date")
 
 
@@ -42,11 +41,11 @@ def _applications(rows: list[dict], policy: dict) -> list[dict]:
     sent = {e[1]: e[0] for e in gate.logged_entries(policy) if len(e) > 1}
     history: dict[str, list[dict]] = {}
     for h in tracker.read_history():
-        if h["new_status"] in OUTCOMES:
+        if h["new_status"] in tracker.APPLIED:
             history.setdefault(h["job_id"], []).append({"date": h["date"], "status": h["new_status"]})
     out = []
     for r in rows:
-        if r["status"] not in OUTCOMES:
+        if r["status"] not in tracker.APPLIED:
             continue
         hist = history.get(r["job_id"], [])
         date = sent.get(r["job_id"]) or next((h["date"] for h in hist if h["status"] == "submitted"), "")
@@ -175,12 +174,12 @@ def do_outcome(b: dict) -> None:
     job_id, fields = _text(b, "job_id"), {}
     if "status" in b:
         fields["status"] = _text(b, "status")
-        if fields["status"] not in OUTCOMES:
+        if fields["status"] not in tracker.APPLIED:
             raise BadRequest("that is not an outcome")
     if "note" in b:
         fields["notes"] = _text(b, "note", required=False)[:1000]
     row = tracker.get_row(job_id)
-    if row is None or row["status"] not in OUTCOMES:
+    if row is None or row["status"] not in tracker.APPLIED:
         raise BadRequest("that job has no application yet")
     tracker.update(job_id, fields)
 

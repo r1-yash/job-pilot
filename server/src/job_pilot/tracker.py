@@ -9,6 +9,9 @@ Reads take the lock too, so a reader never holds the file open during a replace
 
 history.csv gets one line per status change (date, job_id, old status, new status), written under
 the tracker's lock, so `interview` then `rejected` keeps both dates.
+
+A tracker.csv made by an older version lacks the newer FIELDS. Reading fills them with "", and the next write
+adds the columns. Columns the user added are kept.
 """
 from __future__ import annotations
 
@@ -28,10 +31,13 @@ from . import paths
 FIELDS = [
     "job_id", "company", "title", "location", "url", "ats",
     "found_date", "verdict", "fit_score", "status", "notes",
+    "resume_version", "master_version",
 ]
+READ_ONLY = {"job_id", "resume_version", "master_version"}     # the versions are set by submit_log only
 VERDICTS = {"apply", "stretch", "skip", ""}
 STATUSES = {"found", "triaged", "prepared", "filled", "submitted", "skipped",
-            "rejected", "interview", "offer"}
+            "replied", "rejected", "interview", "offer"}
+APPLIED = ("submitted", "replied", "interview", "offer", "rejected")      # an application was sent
 HISTORY_FIELDS = ["date", "job_id", "old_status", "new_status"]
 LOCK_TIMEOUT = 60
 
@@ -64,7 +70,9 @@ def _read(path: Path) -> tuple[list[str], list[dict]]:
         return list(FIELDS), []
     with path.open(newline="", encoding="utf-8") as f:
         r = csv.DictReader(f)
-        return list(r.fieldnames or FIELDS), list(r)
+        fields = list(r.fieldnames or FIELDS)
+        missing = [k for k in FIELDS if k not in fields]
+        return fields + missing, [{**dict.fromkeys(missing, ""), **row} for row in r]
 
 
 def _write(path: Path, fields: list[str], rows: list[dict]) -> None:
@@ -115,8 +123,8 @@ def validate(fields: list[str], updates: dict[str, str]) -> dict[str, str]:
     clean: dict[str, str] = {}
     for k, v in updates.items():
         v = "" if v is None else str(v)
-        if k not in fields or k == "job_id":
-            raise TrackerError(f"Unknown or read-only field {k!r}. Writable: {[f for f in fields if f != 'job_id']}")
+        if k not in fields or k in READ_ONLY:
+            raise TrackerError(f"Unknown or read-only field {k!r}. Writable: {[f for f in fields if f not in READ_ONLY]}")
         if k == "verdict" and v not in VERDICTS:
             raise TrackerError(f"verdict must be one of {sorted(VERDICTS - {''})}")
         if k == "status" and v not in STATUSES:
@@ -145,6 +153,18 @@ def update(job_id: str, updates: dict[str, str]) -> dict:
                 _record([(job_id, old, r.get("status") or "")])
                 return dict(r)
     raise TrackerError(f"job_id {job_id!r} not in tracker.csv")
+
+
+def set_versions(job_id: str, resume_version: str, master_version: str) -> None:
+    """Which resume an application was sent with (hashes only). Called by gate.submit_log."""
+    path = paths.tracker_path()
+    with locked(path):
+        fields, rows = _read(path)
+        for r in rows:
+            if r["job_id"] == job_id:
+                r.update(resume_version=resume_version, master_version=master_version)
+                _write(path, fields, rows)
+                return
 
 
 def append_new(new_rows: list[dict]) -> list[dict]:

@@ -49,9 +49,10 @@ def test_add_refuses_bad_links_and_applied_jobs(jobs):
             queue.add(url=url)
     with pytest.raises(queue.QueueError, match="not in the tracker"):
         queue.add(job_id="nope__1")
-    tracker.update(JOB, {"status": "interview"})
-    with pytest.raises(queue.QueueError, match="already applied"):
-        queue.add(job_id=JOB)
+    for status in ("submitted", "replied", "interview", "offer", "rejected"):
+        tracker.update(JOB, {"status": status})
+        with pytest.raises(queue.QueueError, match="already applied"):
+            queue.add(job_id=JOB)
     assert queue.add(url="https://example.com/careers?gh_jid=1")[1]      # unknown site: the session looks into it
 
 

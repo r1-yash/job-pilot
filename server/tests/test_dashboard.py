@@ -147,11 +147,12 @@ def test_outcomes_keep_their_history(web):
     assert web.do("log", company="Sample\tLabs", title="Engineer", url="")[0] == 200
     assert "already added" in web.do("log", company="Sample Labs", title="Engineer")[1]["error"]
     i = web.state()["applications"][0]["job_id"]
+    assert web.do("outcome", job_id=i, status="replied")[0] == 200
     web.do("outcome", job_id=i, status="interview")
     web.do("outcome", job_id=i, status="rejected")
     a = web.state()["applications"][0]
     assert a["company"] == "Sample Labs"
-    assert [h["status"] for h in a["history"]] == ["submitted", "interview", "rejected"]
+    assert [h["status"] for h in a["history"]] == ["submitted", "replied", "interview", "rejected"]
 
 
 def test_permission_notice(web):

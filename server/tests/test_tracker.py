@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import os
 import subprocess
 import sys
@@ -83,6 +84,8 @@ def test_append_dedupes(home):
     ({"fit_score": "101"}, "fit_score"),
     ({"job_id": "x"}, "read-only"),
     ({"salary": "1"}, "Unknown"),
+    ({"resume_version": "abc"}, "read-only"),
+    ({"master_version": "abc"}, "read-only"),
 ])
 def test_validation(home, fields, msg):
     ids = seed(1)
@@ -113,6 +116,52 @@ def test_data_dir_default_when_unexpanded(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("JOB_PILOT_HOME", "${user_config.job_pilot_home}")
     assert paths.home() == (tmp_path / "job-pilot").resolve()
+
+
+# ---------------------------------------------------------------- a tracker from an older version
+OLD = ["job_id", "company", "title", "location", "url", "ats", "found_date", "verdict", "fit_score", "status", "notes"]
+
+
+def old_tracker(home, n: int = 3) -> list[str]:
+    """A CSV without the newer columns, with one the user added and a value that needs quoting."""
+    ids = [f"examplecorp__{i:03d}" for i in range(n)]
+    with (home / "tracker.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, OLD + ["my_column"])
+        w.writeheader()
+        w.writerows({**make_row(j), "title": 'Engineer, "Platform"', "my_column": f"mine {j}"} for j in ids)
+    return ids
+
+
+def test_old_tracker_reads_without_the_new_columns(home):
+    old_tracker(home)
+    before = (home / "tracker.csv").read_text()
+    assert [r["resume_version"] + r["master_version"] for r in tracker.read_rows()] == [""] * 3
+    assert (home / "tracker.csv").read_text() == before                  # reading changes nothing
+
+
+def test_old_tracker_gains_the_columns_on_the_next_write(home):
+    ids = old_tracker(home)
+    tracker.update(ids[0], {"notes": "x"})
+    with (home / "tracker.csv").open(newline="") as f:
+        r = csv.DictReader(f)
+        rows = list(r)
+        assert r.fieldnames == OLD + ["my_column", "resume_version", "master_version"]
+    assert [x["my_column"] for x in rows] == [f"mine {j}" for j in ids]
+    assert {x["title"] for x in rows} == {'Engineer, "Platform"'} and rows[0]["notes"] == "x"
+
+
+def test_old_tracker_concurrent_upgrade_loses_nothing(home):
+    ids = old_tracker(home, N)
+
+    def work(i: int) -> None:
+        tracker.update(ids[i], {"status": "triaged", "fit_score": str(i), "notes": f"note {i}"})
+        tracker.set_versions(ids[i], f"r{i}", "m")
+
+    with ThreadPoolExecutor(max_workers=N) as pool:
+        list(pool.map(work, range(N)))
+    assert_all_updated(ids)
+    rows = tracker.read_rows()
+    assert [(r["resume_version"], r["my_column"]) for r in rows] == [(f"r{i}", f"mine {j}") for i, j in enumerate(ids)]
 
 
 # ---------------------------------------------------------------- status history

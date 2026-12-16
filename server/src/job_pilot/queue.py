@@ -35,7 +35,6 @@ NEW = {"kind": "job", "count": None, "text": "", "job_id": "", "state": "queued"
        "choices": [], "reply": "", "company": "", "prepare_anyway": False, "clicked": False, "can_retry": False, "was_parked": False,
        "tab": "", "worker": "", "log": []}
 ACTIVE = {"working", "submitting"}                     # a session is on it
-APPLIED = {"submitted", "rejected", "interview", "offer"}
 COMPANY = "company"                                    # the one question that is not a facts.yaml answer
 QUESTION_KEY = re.compile(r"answers(\.[A-Za-z0-9_]+)+")
 
@@ -175,7 +174,7 @@ def add(url: str | None = None, job_id: str | None = None) -> tuple[dict, bool]:
         row = tracker.get_row(job_id)
         if row is None:
             raise QueueError(f"{job_id} is not in the tracker")
-        if row["status"] in APPLIED:
+        if row["status"] in tracker.APPLIED:
             raise QueueError(f"you already applied to this job (status: {row['status']})")
         url = row["url"]
     else:
