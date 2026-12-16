@@ -1,7 +1,7 @@
 ---
 name: job-search
 description: Job-search pipeline. Sets up the user's profile from their resume (init), finds roles on public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday), triages each job description against the user's own facts as apply/stretch/skip, tailors a fact-checked resume PDF of the length set for the user's experience level, and fills applications in the browser (pilotfish), submitting by itself only if the user chose auto-submit and every guardrail passes. Can also open a local dashboard where the user queues jobs to apply to. Use when the user runs /job-pilot:job-search, with or without a mode, or asks to set up a job search, to find, triage, prepare or apply to jobs, or to open the dashboard.
-argument-hint: "(nothing: start, or open the dashboard) | init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N] | dashboard | benchmark <job_id> [<job_id> ...]"
+argument-hint: "(nothing: start, in the terminal or on the dashboard) | init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N] | dashboard | benchmark <job_id> [<job_id> ...]"
 ---
 
 # /job-pilot:job-search
@@ -104,9 +104,19 @@ Don't stop for wording, for which project to mention, for optional fields, for "
 
 1. Do [Install missing tools](#install-missing-tools).
 2. Call `init_workspace`.
-3. Go on with [`dashboard` mode](#mode-dashboard) and work the queue. A new user sees a welcome page there that asks for their resume and what they want, and sends you a `setup` entry. Don't ask for those in the chat as well.
+3. **Ask where they want to work**, before anything else about their profile or jobs. Use the AskUserQuestion tool: *"Do you want to work here in the terminal, or switch to the dashboard?"*
+   - **Stay in the terminal** (first, the default): you talk here, and they type what they want.
+   - **Switch to the dashboard**: a page in their browser where they set up, find jobs and apply with buttons.
 
-Say one line once it is open: they can use the page, or just tell you what they want here. Both always work. If they type a request in the chat, do it with the mode that fits, even if setup came from the page. If they would rather set up in the chat, use `init`.
+   Ask every time they start this way, once. Don't open the page before they choose it. If they can't be asked, give no clear answer or skip the question, stay in the terminal. If they already said which one they want, or what they want done, don't ask: do that.
+4. **Terminal:**
+   - **No approved master resume yet** (`resume/master.tex`): go on with [`init`](#mode-init-first-run-or-to-redo-the-profile), from its step 1. You have called `init_workspace` already, so act on what it said. If setup was started before, keep every answer they confirmed.
+   - **Otherwise:** call `tracker_summary`, say in one or two lines where things stand, and ask what they want to do, with examples: find new jobs, apply to the best 3, see which applications got a reply. Then use the mode that fits.
+
+   Say once that "open the dashboard" switches over at any time.
+5. **Dashboard:** go on with [`dashboard` mode](#mode-dashboard) and work the queue. A new user sees a welcome page there that asks for their resume and what they want, and sends you a `setup` entry. Don't ask for those in the chat as well.
+
+Both always work, and they can change at any time. If they type a request in the chat while the page is open, do it with the mode that fits, even if setup came from the page. If they would rather set up in the chat, use `init`.
 
 ## Install missing tools
 
@@ -508,7 +518,7 @@ The entry's text holds the path of the resume, the roles and places the user wan
 - **Talk on the page only.** To ask, set `needs_you` with a message and, where it helps, `choices`. Then call `queue_next` at once and start the wait it gives; don't repeat the question in the chat. The user's reply comes back with the entry from `queue_next`. Before you go on, look at `facts.yaml`, `targets.yaml` and `resume/` to see which steps are done.
 - **Don't ask what they already told you.** Roles, places and years are in the text. Derive the level and the search filters from them.
 - **If a profile already exists**, ask whether to update it or start over before you change anything.
-- **Confirm in as few messages as you can**, each under 3,000 characters, with the choice "Looks right". Plain text with line breaks: the page shows no Markdown.
+- **Confirm in as few messages as you can**, each under 3,000 characters, with the choice "Looks right". Plain text with line breaks: the page shows no Markdown. Put each contact detail on its own line as `Name: value`, a section's name alone on a line after an empty one, and bullets as `- text`: the page then lays it out like a resume.
   1. Contact details with every link, education, and each job with its bullets.
   2. Projects, skills, achievements, the level, the roles and places, and anything the resume left unclear. Ask which skills they might be assumed to have but don't.
 
@@ -517,7 +527,7 @@ The entry's text holds the path of the resume, the roles and places the user wan
 - **The master resume:** build it and compare it as in step 8. Then set `needs_you` with what you compared, and the choices "Approve it" and "Change something". The page shows a button that opens the PDF. Only "Approve it", or a reply that clearly says so, counts as approval.
 - **Leave `apply_policy` as it is**, with everything off, and use the default resume length. Skip the other form answers: forms ask when they need them, and the Profile page lists them. For mid and senior, the extra facts in step 5 are asked the same way.
 - **Finish** with `done`: they can press **Find new jobs**, and job-pilot fills forms but leaves the submit click to them. Say in the chat, once, that they can change that by telling you "turn auto-submit on", and what else they can choose (step 11).
-- To send a different resume, they press **Remove** on the setup card and fill in the welcome page again.
+- To send a different resume, they press **Start over** on the setup card and fill in the welcome page again.
 - If the resume can't be read, set `failed` and say why. The welcome page comes back.
 
 ## Applications made outside job-pilot

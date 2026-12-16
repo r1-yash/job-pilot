@@ -20,7 +20,7 @@ The details behind the [README](../README.md). All pictures use made-up jobs.
 /job-pilot:job-search dashboard
 ```
 
-A page on your own computer opens in your browser. Press a button, paste a job link or type a request there, and the open Claude Code session does the work.
+This opens a page on your own computer in your browser. `/job-pilot:job-search` alone asks first whether you want the terminal or the page, and the terminal is the default. Press a button, paste a job link or type a request there, and the open Claude Code session does the work.
 
 | Page | What you can do |
 |---|---|

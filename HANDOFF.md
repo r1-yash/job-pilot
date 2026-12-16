@@ -4,8 +4,9 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is at 0.5.0 (`plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__`). There is no git tag or GitHub release yet.
+- `main` at https://github.com/r1-yash/job-pilot is at 0.6.0 (`plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__`). There is no git tag or GitHub release yet.
 - 382 server tests pass locally (`cd server && uv run pytest`) and in CI on Python 3.10 and 3.13, with tectonic, so none is skipped.
+- **New in 0.6.0:** the start asks terminal (default) or dashboard, the welcome and setup screens are redesigned, and the dashboard has one accent color and no gradients.
 - **New in 0.5.0:** one command to start, setup on the dashboard, offers to install missing tools, a default data folder, no restart, and a short README. How far it is tested is under [Start and setup](#start-and-setup-050).
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
@@ -79,7 +80,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - `doctor` checks tools, the data folder, the upload folder, the profile, targets and the tracker.
 
 **Skill** (`skills/job-search/SKILL.md`)
-- Modes: init, doctor, find, triage, status, prepare, apply, run, dashboard and benchmark. With no mode it starts job-pilot and opens the dashboard.
+- Modes: init, doctor, find, triage, status, prepare, apply, run, dashboard and benchmark. With no mode it asks: terminal (default) or dashboard.
 - Hard rules 1–7.
 - `init` asks about four `apply_policy` settings. Claude changes each only when the user asks, and each defaults to `false`:
   - `auto_submit`: Claude clicks submit when every check passes.
@@ -103,7 +104,7 @@ The aim: someone who doesn't code can start, then use the dashboard, or commands
 **How it works**
 1. The user adds the plugin and types `/job-pilot:job-search`. Claude Code can't run anything when a plugin is installed, so one command is the least possible. The page isn't opened at every session start on purpose: it would pop up during other work.
 2. The skill checks uv, Node.js and tectonic with the shell, and offers to install what is missing. It loads even when both servers fail to start.
-3. `init_workspace`, then `open_dashboard`. Without a master resume, jobs or applications, Home shows the welcome page (`welcome()` in `dashboard.html`).
+3. `init_workspace`, then the question: stay in the terminal (default) or switch to the dashboard. Terminal goes to `init`, or to a short summary for someone already set up. Dashboard calls `open_dashboard`. Without a master resume, jobs or applications, Home shows the welcome page (`welcome()` in `dashboard.html`).
 4. The form goes to `do_setup`, which saves the resume as `resume/original.<ext>` (8 MB at most) and queues a `setup` task.
 5. The session follows "Setup from the page" in SKILL.md: it confirms the profile in two messages, builds the master, and waits for approval on the page. **Open the draft resume** opens the PDF (`do_draft`).
 6. `apply_policy` stays off. The chat tells the user how to change it.
@@ -111,10 +112,10 @@ The aim: someone who doesn't code can start, then use the dashboard, or commands
 **Tested on 2026-12-16**
 - With the tools hidden, the skill loads, names what is missing and asks first.
 - A whole setup in a real session (`claude -p`, Sonnet), with a script as the user and a made-up resume: from the queued form to an approved master. The first try failed, because the session asked its question and ended its turn without waiting for the answer. Step 7 of `dashboard` mode now says to always go back to `queue_next`.
-- The welcome page in a browser: light, dark, phone width, and its error messages.
+- The welcome page in a browser: light, dark, phone width, and its error messages. Again for the 0.6.0 redesign, with sending the form and leaving the page and coming back.
 - The author's own install from GitHub, as a new user, after removing 0.4.0. On the first try the install line didn't finish, so the command was unknown. The cause isn't known. If others trip there, make that README step clearer.
 
-**Not tested:** installing the tools for real, the welcome form in a live session (the script queued it directly), and Word files there.
+**Not tested:** the terminal or dashboard question in a live session (0.6.0), installing the tools for real, the welcome form in a live session (the script queued it directly), and Word files there.
 
 ## First live run (2026-12-14)
 

@@ -54,9 +54,9 @@ job-pilot fills forms with [pilotfish](https://www.npmjs.com/package/@gaiventure
 /job-pilot:job-search
 ```
 
-That's all. The dashboard opens in your browser, where you add your resume and say what you want. If your computer is missing a tool job-pilot needs, Claude offers to install it first, and may ask you to restart Claude Code.
+That's all. Claude asks whether you want to stay in the terminal or switch to the dashboard, a page in your browser. Either way, you add your resume and say what you want. If your computer is missing a tool job-pilot needs, Claude offers to install it first, and may ask you to restart Claude Code.
 
-**From then on, use it either way:**
+**From then on, use it either way.** Say "open the dashboard" to switch.
 
 | On the dashboard | In Claude Code |
 |---|---|
@@ -111,7 +111,8 @@ You don't need these, but they are there if you like typing. Put `/job-pilot:job
 
 | Command | What it does |
 |---|---|
-| *(nothing)* | Start, or open the dashboard |
+| *(nothing)* | Start, in the terminal or on the dashboard |
+| `dashboard` | Open the dashboard right away |
 | `init` | Set up your profile in the chat, or redo it |
 | `run [N]` | Find, prepare, fill and (if allowed) submit, up to N jobs |
 | `find` | Fetch new postings |
