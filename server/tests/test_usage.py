@@ -143,3 +143,78 @@ def test_missing_logs_say_so(logs, home):
     usage._refresh(str(home))
     s = usage.snapshot({})
     assert s["available"] is False and "not found" in s["reason"]
+
+
+# ---------------------------------------------------------------- browsers
+PF, CHROME = "mcp__plugin_job-pilot_pilotfish__", "mcp__claude-in-chrome__"
+BENCH = JP + "benchmark_report"
+
+
+def runs() -> dict[tuple, dict]:
+    return {(r["job"], r["browser"], r["run"]): r for s in usage.recount().values() for r in s["runs"]}
+
+
+def test_browser_work_is_counted_per_job(logs):
+    log = Log(logs)
+    log.prompt("apply")
+    log.say(1, (JP + "stage_upload", {"job_id": "a__1"}, "Staged"))                          # minutes 2, 3
+    log.say(10, (PF + "browser_navigate", {}, "ok"))                                         # 4, 5
+    log.say(20, ("mcp__pilotfish__browser_click", {}, "ok"))                                 # 6, 7
+    log.say(30, ("Bash", {}, "ok"))
+    log.prompt("apply to the next")
+    log.say(100, (JP + "stage_upload", {"job_id": "b__2"}, "Staged"))
+    log.save()
+    r = runs()
+    assert set(r) == {("a__1", "pilotfish", "")}                      # b__2 used no browser
+    r = r["a__1", "pilotfish", ""]
+    assert (r["calls"], r["browser_s"], r["output"], r["cache_read"]) == (2, 120, 61, 4000)
+    assert r["wall_s"] == 6 * 60                                      # first to last turn
+    assert out_by_work() == {"job:a__1": 61, "job:b__2": 100}
+
+
+def bench(log, run, job, browser, prefix, out, sub=None):
+    log.say(1, (BENCH, {"job_id": job, "browser": browser}, f"run {run} started: {job} with {browser}"))
+    log.say(out, (prefix + "navigate", {}, "SECRET page"), (prefix + "click", {}, "ok"))
+    if sub:
+        log.say(out, (prefix + "click", {}, "ok"), sub=sub)
+    log.say(1, (BENCH, {"job_id": job, "browser": browser, "result": "filled"}, f"run {run} ended: filled"))
+
+
+def test_two_benchmark_runs_of_one_job_stay_apart(logs, home):
+    one, two = Log(logs, "s1"), Log(logs, "s2", clock=500)
+    for log, run, browser, prefix, out in ((one, "r1", "pilotfish", PF + "browser_", 50), (two, "r2", "claude-in-chrome", CHROME, 80)):
+        log.prompt("<command-name>/job-pilot:job-search</command-name> benchmark a__1")
+        log.say(1000)                                                 # reading the skill: before the run
+        bench(log, run, "a__1", browser, prefix, out, sub="agent-" + run)
+        log.say(1000)                                                 # after it
+        log.save()
+    r = usage.benchmark_runs()
+    assert {k: (v["job"], v["browser"], v["calls"], v["output"]) for k, v in r.items()} == {
+        "r1": ("a__1", "pilotfish", 3, 101), "r2": ("a__1", "claude-in-chrome", 3, 161)}
+    # navigate and click start together and return after 1 and 2 minutes: 2 minutes, then 1 in the subagent
+    assert r["r1"]["browser_s"] == r["r2"]["browser_s"] == 180 and r["r1"]["wall_s"] == r["r2"]["wall_s"] == 7 * 60
+    assert "SECRET" not in (home / "usage.json").read_text()
+
+
+def test_two_runs_in_one_session_and_a_stray_call(logs):
+    log = Log(logs)
+    log.prompt("<command-name>/job-pilot:job-search</command-name>")
+    bench(log, "r1", "a__1", "pilotfish", PF + "browser_", 50)
+    log.say(7, (CHROME + "tabs", {}, "ok"))
+    bench(log, "r2", "a__1", "claude-in-chrome", CHROME, 80)
+    log.save()
+    r = usage.benchmark_runs()
+    assert (r["r1"]["calls"], r["r1"]["output"]) == (2, 51) and (r["r2"]["calls"], r["r2"]["output"]) == (2, 81)
+
+
+def test_overlapping_and_unfinished_calls():
+    t = lambda n: T0 + dt.timedelta(seconds=n)
+    assert usage._seconds([(t(0), t(10)), (t(5), t(8)), (t(9), t(12)), (t(20), t(21)), (t(30), None)]) == 13
+    assert usage._seconds([]) == 0
+
+
+def test_sessions_saved_by_an_older_version_still_count(logs, home):
+    row = {"date": "2026-01-05", "model": "m", "work": "job:a__1", "input": 1, "output": 5, "cache_write": 0, "cache_read": 0}
+    (home / "usage.json").write_text(json.dumps({"sessions": {"old": {"sig": [1], "rows": [row]}}}))
+    assert usage.benchmark_runs() == {}
+    assert usage.summarize(usage.recount(), {})["work"][0]["output"] == 5

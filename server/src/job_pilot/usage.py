@@ -5,7 +5,12 @@ it ran a /job-pilot: command or used one of the plugin's tools (itself or throug
 entry, from the queue_next that returned it to the queue_update that ended it, goes to that job.
 
 Claude Code deletes old logs, so totals are kept in usage.json, per session. A session is recounted while its
-log is there, and keeps its saved totals afterwards. Only dates, model names, job IDs and counts are stored.
+log is there, and keeps its saved totals afterwards. Only dates, model names, job IDs, counts and times are stored.
+
+A session's `runs` are its browser work, one per (job, browser): tokens, browser calls, seconds in browser tools
+(from a call to its result, calls at the same time counted once) and seconds from the first to the last turn. Both
+include time spent waiting for the user. A benchmark run is exactly what lies between the two benchmark_report
+calls that mark it, and keeps its ID.
 
 Log facts this relies on: a message is logged once per content block with the same id and usage; subagent logs
 sit in <session>/subagents/ and carry the parent's sessionId. If the format changes, counting finds nothing and
@@ -23,10 +28,14 @@ from pathlib import Path
 
 from . import paths, tracker
 
-VERSION = 1                                             # raise it when the counting changes: sessions are recounted
+VERSION = 2                                             # raise it when the counting changes: sessions are recounted
 KINDS = {"input": "input_tokens", "output": "output_tokens",
          "cache_write": "cache_creation_input_tokens", "cache_read": "cache_read_input_tokens"}
 TOOL = re.compile(r"mcp__(?:plugin_job-pilot_|job-pilot__)")
+BROWSERS = {"pilotfish": re.compile(r"mcp__(?:plugin_job-pilot_)?pilotfish__"),
+            "claude-in-chrome": re.compile(r"mcp__claude-in-chrome__")}
+RUN_START = re.compile(r"run (\w+) started: (\S+) with (\S+)")      # what benchmark_report says
+RUN_END = re.compile(r"run (\w+) ended:")
 MARKERS = (b"mcp__plugin_job-pilot_", b"mcp__job-pilot__", b"/job-pilot:")
 JOB_TOOLS = {"build_resume", "stage_upload", "submit_check", "submit_log", "tracker_set"}
 SETUP_TOOLS = {"init_workspace", "extract_resume_text"}
@@ -74,6 +83,26 @@ def _text(content) -> str:
     return "\n".join(str(b.get("text", "")) for b in content or [] if isinstance(b, dict))
 
 
+def _browser(tool: str) -> str:
+    return next((name for name, prefix in BROWSERS.items() if prefix.match(tool)), "")
+
+
+def _nearest(marks: list[tuple], when) -> str:
+    """The next mark's name at or after `when`, else the last one's, else ""."""
+    later = [m for m in marks if m[0] >= when]
+    return min(later)[1] if later else max(marks)[1] if marks else ""
+
+
+def _seconds(spans: list[tuple]) -> float:
+    """The time covered by (start, end) spans. Where they overlap it counts once."""
+    total, until = 0.0, None
+    for start, end in sorted(s for s in spans if s[1] and s[1] > s[0]):
+        if until is None or end > until:
+            total += (end - (start if until is None else max(start, until))).total_seconds()
+            until = end
+    return total
+
+
 class _Turn:
     """One prompt and the work after it. `marks` are the moments that show what the work was about."""
 
@@ -105,28 +134,43 @@ class _Turn:
     def work(self, when) -> str:
         """What a message was for: the next thing acted on after it, else the last one. Reading a posting and
         writing its resume come before the build_resume call that names the job."""
-        later = [m for m in self.marks if m[0] >= when]
-        if later:
-            return min(later)[1]
-        return max(self.marks)[1] if self.marks else "other"
+        return _nearest(self.marks, when) or "other"
 
 
-def count_session(main: Path, subagents: list[Path]) -> list[dict]:
-    """Token totals of one session's job-pilot turns: [{date, model, work, input, output, ...}]."""
+def count_session(main: Path, subagents: list[Path]) -> tuple[list[dict], list[dict]]:
+    """One session's job-pilot turns: token totals [{date, model, work, browser, input, output, ...}], and its
+    browser runs [{job, browser, run, calls, browser_s, wall_s, input, output, ...}]."""
     turns: list[_Turn] = []
     claims: list[dict] = []                             # {start, end, job}: work on one queue entry
     calls: dict[str, tuple[str, dict]] = {}
-    used: dict[str, tuple] = {}                         # message id -> (time, model, usage, turn, claim)
+    used: dict[str, tuple] = {}                         # message id -> (time, model, usage, turn, claim, run)
+    clicks: dict[str, dict] = {}                        # browser calls, by tool_use id
+    marked: list[dict] = []                             # benchmark runs: {id, job, browser, start, end}
     open_claim: dict | None = None
+    open_run: dict | None = None
     prompt = object()
 
-    def note(d, turn, claim):
-        m = d["message"]
-        if isinstance(m.get("usage"), dict) and m.get("id") and _time(d):
-            used[m["id"]] = (_time(d), str(m.get("model") or ""), m["usage"], turn, claim)
+    def note(d, turn, claim, run):
+        m, when = d["message"], _time(d)
+        if not when:
+            return
+        if isinstance(m.get("usage"), dict) and m.get("id"):
+            used[m["id"]] = (when, str(m.get("model") or ""), m["usage"], turn, claim, run)
+        for b in _blocks(d):
+            browser = _browser(str(b.get("name"))) if b.get("type") == "tool_use" else ""
+            if browser:                                 # the same block can be logged twice: the first one counts
+                clicks.setdefault(str(b.get("id")), {"start": when, "end": None, "browser": browser,
+                                                     "turn": turn, "claim": claim, "run": run})
+
+    def returned(d):
+        for b in _blocks(d):
+            c = clicks.get(str(b.get("tool_use_id"))) if b.get("type") == "tool_result" else None
+            if c and c["end"] is None:
+                c["end"] = _time(d)
 
     for d in _records(main):
         if d["type"] == "user":
+            returned(d)
             results = [b for b in _blocks(d) if b.get("type") == "tool_result"]
             for b in results:
                 name, args = calls.pop(str(b.get("tool_use_id")), ("", {}))
@@ -139,6 +183,12 @@ def count_session(main: Path, subagents: list[Path]) -> list[dict]:
                         job = re.search(r"^job_id: (\S+__\S+)", said, re.M)
                         open_claim = {"start": _time(d), "end": None, "job": job[1] if job else ""}
                         claims.append(open_claim)
+                elif name == "benchmark_report":
+                    if m := RUN_START.match(said):
+                        open_run = {"id": m[1], "job": m[2], "browser": m[3], "start": _time(d), "end": None}
+                        marked.append(open_run)
+                    elif open_run and (m := RUN_END.match(said)) and m[1] == open_run["id"]:
+                        open_run["end"], open_run = _time(d), None
                 elif name == "add_job" and open_claim and (m := re.match(r"(?:added|already tracked): (\S+)", said)):
                     open_claim["job"] = m[1]
                 elif name == "queue_update" and open_claim and not said.startswith("ERROR"):
@@ -156,7 +206,7 @@ def count_session(main: Path, subagents: list[Path]) -> list[dict]:
                     short = turns[-1].saw(_time(d), str(b.get("name")), args)
                     if short:
                         calls[str(b.get("id"))] = (short, args)
-            note(d, turns[-1], open_claim)
+            note(d, turns[-1], open_claim, open_run)
 
     for path in subagents:
         recs = _records(path)
@@ -164,27 +214,71 @@ def count_session(main: Path, subagents: list[Path]) -> list[dict]:
         turn = next((t for t in reversed(turns) if t.start and start and t.start <= start), None)
         if turn is None:
             continue
-        claim = next((c for c in claims if c["start"] and c["start"] <= start and (not c["end"] or start < c["end"])), None)
+        claim, run = (next((c for c in xs if c["start"] and c["start"] <= start and (not c["end"] or start < c["end"])), None)
+                      for xs in (claims, marked))
         for d in recs:
-            if d["type"] == "assistant":
+            if d["type"] == "user":
+                returned(d)
+            else:
                 for b in _blocks(d):
                     if b.get("type") == "tool_use":
                         turn.saw(_time(d), str(b.get("name")), b.get("input") if isinstance(b.get("input"), dict) else {})
-                note(d, turn, claim)
+                note(d, turn, claim, run)
+
+    def work_of(when, turn, claim, run) -> str:
+        if run:
+            return "job:" + run["job"]
+        return "job:" + claim["job"] if claim and claim["job"] else turn.work(when)
+
+    runs: dict[tuple, dict] = {}                        # (job, browser, benchmark run id)
+    seen: dict[str, list[tuple]] = {}                   # work -> when each browser was used for it
+
+    def run_of(work: str, browser: str, run: dict | None) -> dict:
+        key = (work[4:], browser, run["id"] if run else "")
+        return runs.setdefault(key, {"calls": 0, "spans": [], "times": [run["start"], run["end"]] if run else [],
+                                     **dict.fromkeys(KINDS, 0)})
+
+    for run in marked:
+        run_of("job:" + run["job"], run["browser"], run)
+    for c in clicks.values():
+        work = work_of(c["start"], c["turn"], c["claim"], c["run"])
+        if not work.startswith("job:") or not (c["turn"].ours or c["run"]):
+            continue
+        if c["run"] and c["browser"] != c["run"]["browser"]:
+            continue                                    # a stray call to the other browser is not this run's
+        r = run_of(work, c["browser"], c["run"])
+        r["calls"] += 1
+        r["spans"].append((c["start"], c["end"]))
+        r["times"] += [c["start"], c["end"]]
+        if not c["run"]:
+            seen.setdefault(work, []).append((c["start"], c["browser"]))
 
     rows: dict[tuple, dict] = {}
-    for when, model, u, turn, claim in used.values():
+    for when, model, u, turn, claim, run in used.values():
         if not turn.ours:
             continue
         n = {k: u.get(v) if isinstance(u.get(v), int) else 0 for k, v in KINDS.items()}
         if not any(n.values()):
             continue
-        work = "job:" + claim["job"] if claim and claim["job"] else turn.work(when)
-        key = (when.astimezone().date().isoformat(), model, work)
-        row = rows.setdefault(key, {"date": key[0], "model": model, "work": work, **dict.fromkeys(KINDS, 0)})
-        for k, v in n.items():
-            row[k] += v
-    return list(rows.values())
+        work = work_of(when, turn, claim, run)
+        browser = run["browser"] if run else _nearest(seen.get(work, []), when)
+        key = (when.astimezone().date().isoformat(), model, work, browser)
+        boxes = [rows.setdefault(key, {"date": key[0], "model": model, "work": work, "browser": browser,
+                                       **dict.fromkeys(KINDS, 0)})]
+        if browser:
+            boxes.append(run_of(work, browser, run))
+            boxes[1]["times"].append(when)
+        for box in boxes:
+            for k, v in n.items():
+                box[k] += v
+
+    def seconds(times: list) -> float:
+        known = [t for t in times if t]
+        return (max(known) - min(known)).total_seconds() if known else 0.0
+
+    return list(rows.values()), [
+        {"job": job, "browser": browser, "run": run_id, "calls": r["calls"], "browser_s": round(_seconds(r["spans"]), 1),
+         "wall_s": round(seconds(r["times"]), 1), **{k: r[k] for k in KINDS}} for (job, browser, run_id), r in runs.items()]
 
 
 # ---------------------------------------------------------------- keeping the totals
@@ -219,11 +313,11 @@ def recount() -> dict:
             continue
         try:
             raw = main.read_bytes()
-            rows = count_session(main, subs) if any(m in raw for m in MARKERS) else []
+            rows, runs = count_session(main, subs) if any(m in raw for m in MARKERS) else ([], [])
         except OSError:
             continue
         if rows:
-            fresh[sid] = {"sig": sig, "rows": rows}
+            fresh[sid] = {"sig": sig, "rows": rows, "runs": runs}
         else:
             _not_ours[sid] = sig
     if fresh:
@@ -233,10 +327,20 @@ def recount() -> dict:
                 old = saved.get(sid)
                 # Part of a session's logs may be cleaned up before the rest: never count down.
                 if old and old["sig"][0] == VERSION and _total(old["rows"]) > _total(s["rows"]):
-                    s = {"sig": s["sig"], "rows": old["rows"]}
+                    s = {**old, "sig": s["sig"]}
                 saved[sid] = s
             tracker.atomic_write_text(usage_path(), json.dumps({"sessions": saved}) + "\n")
     return saved
+
+
+def benchmark_runs() -> dict[str, dict]:
+    """The counted benchmark runs, by run ID. A forked session repeats its parent's runs: the fullest copy counts."""
+    out: dict[str, dict] = {}
+    for s in recount().values():
+        for r in s.get("runs") or []:                   # sessions saved by an older version have none
+            if r["run"] and (r["run"] not in out or _total([r]) > _total([out[r["run"]]])):
+                out[r["run"]] = r
+    return out
 
 
 def summarize(sessions: dict, jobs: dict[str, dict]) -> dict:
