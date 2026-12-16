@@ -10,7 +10,10 @@ Who can reach it:
   - every data request needs the random token from the link, which travels in the URL fragment, so it is never
     sent to a server or left in a log;
   - another site's Origin is refused, and a change needs our own Origin;
-  - the page runs only its own script (CSP nonce) and can't load or send anything elsewhere.
+  - the page runs only its own script (CSP nonce) and can't load or send anything elsewhere;
+  - no text can become HTML or script in it: the CSP asks for trusted types and allows no way to make one.
+
+The page is built from web/ into static/, which is committed, so nobody needs Node.js to use it.
 Nothing here may write to stdout: it carries the MCP protocol.
 """
 from __future__ import annotations
@@ -32,6 +35,8 @@ from . import answers, config, doctor, gate, outcomes, paths, permission, queue,
 
 MAX_BODY = 64 * 1024
 MAX_RESUME = 8 * 1024 * 1024
+STATIC = paths.PACKAGE_DIR / "static"
+ASSETS = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2"}
 RESUME_TYPES = {".pdf": b"%PDF", ".docx": b"PK", ".tex": b""}      # and how such a file starts
 JOB_FIELDS = ("job_id", "company", "title", "location", "url", "verdict", "fit_score", "status", "notes", "found_date")
 
@@ -272,6 +277,11 @@ REFUSED = (BadRequest, queue.QueueError, tracker.TrackerError, config.ConfigErro
 
 
 # ---------------------------------------------------------------- HTTP
+def _asset(path: str):
+    """The built file this exact path names, if there is one. The request never becomes a file path."""
+    return next((f for f in STATIC.iterdir() if path == "/" + f.name and f.suffix in ASSETS and f.is_file()), None)
+
+
 class Handler(BaseHTTPRequestHandler):
     server: "Dashboard"
     timeout = 30
@@ -314,9 +324,12 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/":
             nonce = secrets.token_urlsafe(16)
-            page = (paths.PACKAGE_DIR / "dashboard.html").read_text(encoding="utf-8").replace("__NONCE__", nonce)
+            page = (STATIC / "index.html").read_text(encoding="utf-8").replace("__NONCE__", nonce)
             self._send(200, page.encode(), "text/html; charset=utf-8", f"default-src 'none'; connect-src 'self'; "
-                       f"script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'")
+                       f"font-src 'self'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
+                       f"require-trusted-types-for 'script'; trusted-types 'none'")
+        elif asset := _asset(path):                     # the program itself, no data in it, so no token
+            self._send(200, asset.read_bytes(), ASSETS[asset.suffix])
         elif path != "/api/state":
             self._json(404, {"error": "not found"})
         elif self._authorized():

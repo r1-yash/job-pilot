@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import http.client
 import json
+import re
 import shutil
 
 import pytest
@@ -80,12 +81,54 @@ def test_changes_need_our_origin(web):
 def test_page_is_locked_down_and_holds_no_data(web):
     code, page, h = web.ask("/", **{"X-Token": None})
     assert code == 200 and "__NONCE__" not in page and web.token not in page and JOB not in page
-    nonce = h["Content-Security-Policy"].split("script-src 'nonce-")[1].split("'")[0]
-    assert page.count(f'nonce="{nonce}"') == 2 and "unsafe" not in h["Content-Security-Policy"]
-    assert "default-src 'none'" in h["Content-Security-Policy"] and h["Referrer-Policy"] == "no-referrer"
-    assert web.ask("/")[2]["Content-Security-Policy"] != h["Content-Security-Policy"]
-    for risky in ("innerHTML", "insertAdjacentHTML", "outerHTML", "document.write", "eval(", "https://fonts"):
-        assert risky not in page
+    csp = h["Content-Security-Policy"]
+    rules = dict(r.strip().split(" ", 1) for r in csp.split(";"))
+    nonce = rules["script-src"].removeprefix("'nonce-").removesuffix("'")
+    assert rules["script-src"] == rules["style-src"] == f"'nonce-{nonce}'" and len(nonce) > 15
+    assert rules["default-src"] == "'none'" and rules["connect-src"] == rules["font-src"] == "'self'"
+    assert rules["base-uri"] == rules["form-action"] == rules["frame-ancestors"] == "'none'"
+    assert rules["require-trusted-types-for"] == "'script'" and rules["trusted-types"] == "'none'"
+    assert "unsafe" not in csp and "http" not in csp and "*" not in csp and h["Referrer-Policy"] == "no-referrer"
+    assert web.ask("/")[2]["Content-Security-Policy"] != csp
+    # every script and stylesheet is one of our files and carries the nonce; nothing is written into the page itself
+    tags = re.findall(r"<(?:script|link|style)\b[^>]*>", page)
+    assert tags and all(f'nonce="{nonce}"' in t for t in tags if "icon" not in t)
+    assert "<style" not in page and " style=" not in page and not re.search(r"\son\w+=", page)
+    assert re.findall(r"<script\b[^>]*>(.*?)</script>", page, re.S) == [""]
+    assert all(u.startswith(("/", "data:")) and not u.startswith("//") for u in re.findall(r'(?:src|href)="([^"]*)"', page))
+
+
+def test_page_files_are_served_by_exact_name_only(web):
+    page = web.ask("/")[1]
+    for name in re.findall(r'(?:src|href)="/([^"]+)"', page):
+        assert web.ask("/" + name, **{"X-Token": None})[0] == 200, name
+    for name, kind in {"app.js": "text/javascript", "index.css": "text/css"}.items():
+        code, text, h = web.ask("/" + name, **{"X-Token": None})
+        assert code == 200 and h["Content-Type"].startswith(kind) and h["X-Content-Type-Options"] == "nosniff"
+        assert web.token not in text and JOB not in text and "__NONCE__" not in text
+        assert web.ask("/" + name, Host="evil.example.com")[0] == 403
+    (web.home / "app.css").write_text("not ours")
+    for path in ("/index.html", "/app.css", "/../facts.yaml", "/static/app.js", "/%2e%2e/dashboard.py",
+                 "/../dashboard.py", "/app.js/", "/facts.yaml"):
+        assert web.ask(path)[0] == 404, path
+
+
+def test_page_never_turns_text_into_html_or_calls_out():
+    source = [f for f in (paths.PLUGIN_ROOT / "web").rglob("*")
+              if f.suffix in (".ts", ".tsx", ".css", ".html") and "node_modules" not in f.parts]
+    assert len(source) > 20
+    for f in source:
+        text = f.read_text(encoding="utf-8")
+        for risky in ("dangerouslySetInnerHTML", "innerHTML", "insertAdjacentHTML", "outerHTML", "document.write",
+                      "createContextualFragment", "DOMParser", "srcdoc", "eval(", "new Function", "javascript:",
+                      "createPolicy", "sendBeacon", "WebSocket", "EventSource", "XMLHttpRequest"):
+            assert risky not in text, (f.name, risky)
+        if f.suffix in (".css", ".html"):
+            assert not re.search(r"""(?:url\(|@import|src=|href=)\s*["']?(?:https?:)?//""", text), f.name
+        for arg in re.findall(r"\bfetch\(\s*([^,)]+)", text):
+            assert arg.startswith(('"/api/', "`/api/", "'/api/")), (f.name, arg)
+    built = (dashboard.STATIC / "index.css").read_text(encoding="utf-8")
+    assert not re.search(r"""(?:url\(|@import)\s*["']?(?:https?:)?//""", built)
 
 
 def test_bad_requests_get_an_answer(web):
@@ -266,8 +309,7 @@ def test_whats_working_panel(web):
     rows = {g["key"]: {r["name"]: r for r in g["rows"]} for g in o["groups"]}
     assert o["total"]["n"] == 6 and rows["ats"]["lever"]["rate"] == 40 and rows["ats"]["lever"]["enough"]
     assert not rows["ats"]["greenhouse"]["enough"] and rows["fit"]["85+"]["n"] == 5 and rows["role"]["SWE"]["n"] == 5
-    page = web.ask("/")[1]
-    assert "too few to judge" in page and " style=" not in page
+    assert "too few to judge" in web.ask("/app.js")[1]
 
 
 # ---------------------------------------------------------------- the welcome page

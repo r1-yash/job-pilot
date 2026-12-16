@@ -1,2 +1,6 @@
 *.pdf binary
 *.png binary
+*.woff2 binary
+server/src/job_pilot/static/** linguist-generated
+server/src/job_pilot/static/*.js -diff
+server/src/job_pilot/static/*.css -diff
