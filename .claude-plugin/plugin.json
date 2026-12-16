@@ -1,6 +1,6 @@
 {
   "name": "job-pilot",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Find jobs on public company career boards, triage them against your own facts, tailor a fact-checked resume sized to your experience level, and fill applications in the browser with guardrails.",
   "author": { "name": "Yash Singhal" },
   "homepage": "https://github.com/r1-yash/job-pilot",
