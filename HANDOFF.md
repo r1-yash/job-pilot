@@ -1,11 +1,11 @@
 # HANDOFF
 
-Where job-pilot stands, for the next person (or session) picking it up. Last updated 2026-12-16.
+Where job-pilot stands, for the next person (or session) picking it up. Last updated 2026-12-17.
 
 ## State
 
 - `main` at https://github.com/r1-yash/job-pilot is at 0.7.0 (`plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__`). There is no git tag or GitHub release yet.
-- 384 server tests pass locally (`cd server && uv run pytest`), with tectonic, so none is skipped. CI runs them on Python 3.10 and 3.13.
+- 384 server tests pass locally (`cd server && uv run pytest`), with tectonic, so none is skipped. CI runs them on Python 3.10 and 3.13, and passed for 0.7.0, with the new check of the built page.
 - **New in 0.7.0:** the whole dashboard is redesigned and rebuilt in React and Tailwind CSS (`web/`). What it can do, its API and its protections are the same.
 - **New in 0.6.0:** the start asks terminal (default) or dashboard, and the welcome and setup screens were redesigned (replaced in 0.7.0).
 - **New in 0.5.0:** one command to start, setup on the dashboard, offers to install missing tools, a default data folder, no restart, and a short README. How far it is tested is under [Start and setup](#start-and-setup-050).
@@ -125,7 +125,7 @@ The aim: someone who doesn't code can start, then use the dashboard, or commands
 - The welcome page in a browser: light, dark, phone width, and its error messages. Again for the 0.6.0 redesign, with sending the form and leaving the page and coming back. For 0.7.0, every page was checked the same way, with made-up data and a script clicking through it.
 - The author's own install from GitHub, as a new user, after removing 0.4.0. On the first try the install line didn't finish, so the command was unknown. The cause isn't known. If others trip there, make that README step clearer.
 
-**Not tested:** the terminal or dashboard question in a live session (0.6.0), installing the tools for real, the welcome form in a live session (the script queued it directly), and Word files there.
+**Not tested:** the 0.7.0 page in a live session or in Firefox (it was checked in Chromium and WebKit), the terminal or dashboard question in a live session (0.6.0), installing the tools for real, the welcome form in a live session (the script queued it directly), and Word files there.
 
 ## First live run (2026-12-14)
 
@@ -209,7 +209,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 
 ## Next steps, in order
 
-1. **Finish the new-user test of 0.5.0**: the welcome form, setup, then find and rate jobs. Fix what confuses, then have someone who doesn't code follow the README on their own computer.
+1. **Finish the new-user test, now on 0.7.0**: the welcome form, setup, then find and rate jobs. Fix what confuses, then have someone who doesn't code follow the README on their own computer.
 2. **Test what 0.4.0 added by hand** (the list under Known gaps).
 3. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its table and the ones in `docs/benchmark.md`.
 4. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.

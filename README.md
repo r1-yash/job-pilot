@@ -161,7 +161,7 @@ Ticking consent boxes and reading emailed codes are separate settings, also off 
 
 - **[Guide](docs/guide.md):** the dashboard, [fewer permission prompts](docs/guide.md#fewer-interruptions), [experience levels and resume length](docs/guide.md#experience-level), [your data files](docs/guide.md#your-data) and [known limitations](docs/guide.md#known-limitations)
 - **[Benchmark](docs/benchmark.md):** full results, and how to run your own
-- **Developing:** run the tests with `cd server && uv run pytest`. Notes are in [CLAUDE.md](CLAUDE.md) and [HANDOFF.md](HANDOFF.md).
+- **Developing:** the server is Python. The dashboard is React, TypeScript and Tailwind CSS ([`web/`](web)), and comes ready built. Run the tests with `cd server && uv run pytest`. Notes are in [CLAUDE.md](CLAUDE.md) and [HANDOFF.md](HANDOFF.md).
 
 ## License
 
