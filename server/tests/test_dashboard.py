@@ -201,7 +201,7 @@ def test_job_files_only_for_tracked_jobs(web, monkeypatch):
 def test_settings_missing_from_an_old_profile_are_asked_for(web):
     assert "ASK ONCE" not in server.open_dashboard()
     (web.home / "facts.yaml").write_text(yaml.safe_dump({"apply_policy": {"auto_submit": True}}))
-    assert "auto_consent or auto_verify_code" in server.open_dashboard()
+    assert "auto_consent or auto_verify_code or read_reply_emails" in server.open_dashboard()
 
 
 def test_opens_the_browser_once(web, monkeypatch):

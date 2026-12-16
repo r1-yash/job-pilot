@@ -273,7 +273,7 @@ def open_dashboard() -> str:
         link = f"Dashboard: {dashboard.start()}"
         link += "\nOpened in the browser." if dashboard.show() else "\nThe browser could not be opened: give the user the link."
         policy = config.policy(config.facts(required=False))
-        unasked = [k for k in ("auto_consent", "auto_verify_code") if policy and k not in policy]
+        unasked = [k for k in ("auto_consent", "auto_verify_code", "read_reply_emails") if policy and k not in policy]
         if unasked:
             link += (f"\nASK ONCE: facts.yaml apply_policy has no {' or '.join(unasked)} (added after this profile was made). "
                      "Ask the user for each, as init does, and write their answer, true or false.")

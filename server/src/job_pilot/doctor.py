@@ -185,7 +185,8 @@ def run() -> str:
             fail.append(f"master resume {master} not found. Fix: /job-pilot:job-search init (resume step)")
         pol = facts.get("apply_policy") or {}
         ok.append(f"auto_submit: {pol.get('auto_submit') is True}, auto_consent: {pol.get('auto_consent') is True}, "
-                  f"auto_verify_code: {pol.get('auto_verify_code') is True} "
+                  f"auto_verify_code: {pol.get('auto_verify_code') is True}, "
+                  f"read_reply_emails: {pol.get('read_reply_emails') is True} "
                   f"(only you change these), "
                   f"daily cap: {pol.get('daily_submit_cap') if pol.get('daily_submit_cap') is not None else 'none'}, "
                   f"reapply cooldown: {_days_text(gate.cooldown_days, pol)}, "
