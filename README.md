@@ -34,46 +34,59 @@ job-pilot fills forms with [pilotfish](https://www.npmjs.com/package/@gaiventure
 
 <sub>A small test, so a tendency and not a proof: one Greenhouse and one Lever form, filled once in each browser on 16 December 2026 with Claude Opus 5.5. Nothing was submitted. Token counts are approximate, and cost is our estimate from API list prices. [Full results, and how to run it on your own jobs](docs/benchmark.md).</sub>
 
-## Install
+## Get started
 
-**1. Get three tools:** [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org) 18+ and [tectonic](https://tectonic-typesetting.github.io), which builds the PDFs.
+**1. Add the plugin.** Paste these into [Claude Code](https://docs.claude.com/en/docs/claude-code), one at a time:
+
+```
+/plugin marketplace add r1-yash/job-pilot
+```
+```
+/plugin install job-pilot@job-pilot
+```
+```
+/reload-plugins
+```
+
+**2. Start it:**
+
+```
+/job-pilot:job-search
+```
+
+That's all. The dashboard opens in your browser, where you add your resume and say what you want. If your computer is missing a tool job-pilot needs, Claude offers to install it first, and may ask you to restart Claude Code.
+
+**From then on, use it either way:**
+
+| On the dashboard | In Claude Code |
+|---|---|
+| Press **Find new jobs** | "Find me new backend jobs" |
+| Paste a job link, or press **Apply** | "Apply to the best 3" |
+| Answer questions and track replies | "Which applications got a reply?" |
+
+Keep Claude Code open while you use the dashboard: it does the work.
+
+<details>
+<summary>Install the tools yourself</summary>
+
+job-pilot needs [uv](https://docs.astral.sh/uv/) (runs it), [Node.js](https://nodejs.org) 18+ (runs the browser) and [tectonic](https://tectonic-typesetting.github.io) (builds the PDFs).
+
+macOS:
 
 ```bash
 brew install uv node tectonic
 ```
 
-<details>
-<summary>Linux or WSL</summary>
-
-Install Node.js 18+ with your package manager, then:
+Linux or WSL: install Node.js 18+ with your package manager, then:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
+mkdir -p ~/.local/bin && cd ~/.local/bin && curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
 ```
 
 Native Windows is untested. Use WSL.
 
 </details>
-
-**2. Add the plugin** in Claude Code. When it asks for **job_pilot_home**, enter a folder for your data, such as `~/job-pilot`. (Missed it? Run `/plugin configure job-pilot@job-pilot`.)
-
-```
-/plugin marketplace add r1-yash/job-pilot
-/plugin install job-pilot@job-pilot
-```
-
-**3. Set up your profile.** Have your resume ready (PDF, Word or LaTeX). Claude reads it and checks each section with you.
-
-```
-/job-pilot:job-search init
-```
-
-**4. Restart Claude Code** once, so the browser can start. Then open the dashboard:
-
-```
-/job-pilot:job-search dashboard
-```
 
 Something wrong? Run `/job-pilot:job-search doctor`.
 
@@ -94,12 +107,12 @@ Something wrong? Run `/job-pilot:job-search doctor`.
 
 ## Commands
 
-Most people only need `init` and `dashboard`. In the chat, put `/job-pilot:job-search` before each one:
+You don't need these, but they are there if you like typing. Put `/job-pilot:job-search` before each one:
 
 | Command | What it does |
 |---|---|
-| `init` | Set up your profile, targets and master resume |
-| `dashboard` | Open the dashboard in your browser |
+| *(nothing)* | Start, or open the dashboard |
+| `init` | Set up your profile in the chat, or redo it |
 | `run [N]` | Find, prepare, fill and (if allowed) submit, up to N jobs |
 | `find` | Fetch new postings |
 | `triage` | Rate every new job |

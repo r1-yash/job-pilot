@@ -15,7 +15,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 **Packaging**
 - Plugin manifest and marketplace: `.claude-plugin/`.
-- The required `userConfig.job_pilot_home` sets the data folder.
+- `userConfig.job_pilot_home` sets the data folder (optional, default `~/job-pilot`).
 
 **Find** (`fetch.py`)
 - Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Workday public APIs. No LinkedIn.
@@ -93,6 +93,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
+- Start (0.5.0): `/job-pilot:job-search` with no mode installs missing tools (it asks first), makes the data folder and opens the dashboard. A new user gets a welcome page that takes the resume and queues a `setup` task. `init` still does it in the chat. Not tested: installing the tools on a clean machine.
 - README: kept short. Hero picture, what it does, pilotfish vs Claude in Chrome, install, pictures, commands, guardrails, the auto-submit checks. The rest is in `docs/guide.md` (dashboard, outcomes, token counts, fewer interruptions, auto-submit settings, experience level, data layout, how memory works, known limitations) and `docs/benchmark.md` (full browser results and how to run one). By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
 
 ## First live run (2026-12-14)
@@ -166,7 +167,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 - **Skill-only master check:** comparing the master's look with the user's original (layout, link styling, entry order). The code checks only page count, links and section titles.
 - **Skill-only resume rules:** setting a job to `prepared` only after a successful build, filling pages with master content rather than spacing, (the stage and submit checks back this up), and keeping at least one bullet per job.
 - **Native Windows is untested** (npx and pilotfish). The README recommends WSL.
-- **pilotfish needs a restart after `init`.** It refuses to start until `upload/` exists, so after `init` the user must reconnect it in `/mcp` or restart Claude Code.
+- **pilotfish refuses to start until `upload/` exists.** `server/pilotfish.sh` makes it first, so no restart is needed unless Node.js was missing.
 - **Workday** fetching depends on each tenant's search endpoint and facets. Some tenants may need their own search terms. Workday applications usually need an account, so `apply` stops there.
 - **CI's tectonic cache doesn't save.** `~/.cache/Tectonic` isn't where tectonic writes on the runner, so each run downloads about 43 MB again (about a minute). Harmless. Fix if wanted: set `TECTONIC_CACHE_DIR: ${{ runner.temp }}/tectonic-cache` on the job and cache that path (tectonic 0.17 honors it; checked locally).
 - **`check_personal_data.py` crashes on non-UTF-8 diff text.** `.gitattributes` marks `*.pdf` binary, which covers the PDF fixtures; other binary types would need the same.

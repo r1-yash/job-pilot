@@ -144,7 +144,7 @@ One kind of checkbox is never ticked for you: a statement that the answers are y
 
 ## Your data
 
-Everything about you lives in one folder on your machine (the `job_pilot_home` you chose). The plugin's code stores nothing.
+Everything about you lives in one folder on your machine (`~/job-pilot`, unless you choose another with `/plugin configure job-pilot@job-pilot`). The plugin's code stores nothing.
 
 ```
 ~/job-pilot/
@@ -177,7 +177,7 @@ Only what you said or confirmed is saved, never Claude's guesses. Nothing about 
 ## Known limitations
 
 - **Windows:** untested natively. Use WSL.
-- **Browser restart after `init`:** pilotfish starts only once the upload folder exists, so reconnect it once (`/mcp`) or restart Claude Code.
+- **First start:** if uv or Node.js was missing, restart Claude Code once after they are installed. On a Mac without Homebrew, you run the Node.js installer yourself.
 - **Workday:** each company's Workday site differs; a few may return no jobs until their search terms are adjusted.
 - **Application forms:** written for Greenhouse, Lever and Ashby forms. Other forms are filled on a best-effort basis, and anything unclear is left for you. Workday applications usually need an account, so job-pilot stops there and hands over to you.
 - **Links in your resume:** read from PDF and Word files, but so far tested mostly on LaTeX-made PDFs. Check the links `init` shows you.
