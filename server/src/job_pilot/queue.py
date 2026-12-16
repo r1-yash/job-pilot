@@ -1,6 +1,7 @@
 """queue.json: what the user asked for on the dashboard, worked by one Claude Code session.
 
-An entry is a job to apply to, or a task: find, triage, run (apply to the best N) or ask (free text).
+An entry is a job to apply to, or a task: find, triage, run (apply to the best N), ask (free text)
+or setup (make the profile from the resume and answers given on the welcome page).
 
 The dashboard adds entries; the session takes them one at a time with next_entry and reports with update.
   - Every read and write holds the queue's file lock, like tracker.csv.
@@ -29,7 +30,8 @@ from . import benchmark, config, fetch, gate, paths, tracker
 
 STATES = ("queued", "working", "needs_you", "parked", "submitting", "filled", "submitted", "done", "failed")
 OPEN = {"queued", "working", "needs_you", "parked", "submitting", "filled"}
-TASKS = ("find", "triage", "run", "ask")
+TASKS = ("find", "triage", "run", "ask", "setup")
+WORDY = ("ask", "setup")                               # carry the user's text, and messages of several lines
 MAX_RUN, MAX_CHOICES, KEEP_FINISHED, KEEP_LOG = 50, 4, 40, 40
 NEW = {"kind": "job", "count": None, "text": "", "job_id": "", "state": "queued", "message": "", "questions": {},
        "choices": [], "reply": "", "company": "", "prepare_anyway": False, "clicked": False, "can_retry": False, "was_parked": False,
@@ -111,7 +113,7 @@ def _set(e: dict, state: str, message: str = "") -> None:
 
 
 def _say(e: dict, message: str) -> None:
-    e["message"] = _lines(message) if e["kind"] == "ask" else _one_line(message)
+    e["message"] = _lines(message) if e["kind"] in WORDY else _one_line(message)
     if e["message"] and (not e["log"] or e["log"][-1]["text"] != e["message"]):
         e["log"] = (e["log"] + [{"at": _now(), "text": e["message"]}])[-KEEP_LOG:]
 
@@ -214,15 +216,15 @@ def add(url: str | None = None, job_id: str | None = None) -> tuple[dict, bool]:
 
 
 def add_task(kind: str, count: int | None = None, text: str = "") -> tuple[dict, bool]:
-    """Queue a command. The same find, triage or run is queued once; each ask is its own."""
+    """Queue a command. The same find, triage, run or setup is queued once; each ask is its own."""
     if kind not in TASKS:
         raise QueueError(f"task must be one of {', '.join(TASKS)}")
     if count is not None and (isinstance(count, bool) or not isinstance(count, int) or count < 1):
         raise QueueError("the number must be 1 or more")
     if kind == "run":
         count = min(count or 5, MAX_RUN)
-    text = _lines(text) if kind == "ask" else ""
-    if kind == "ask" and not text:
+    text = _lines(text) if kind in WORDY else ""
+    if kind in WORDY and not text:
         raise QueueError("type what you want done first")
     with tracker.locked(queue_path()):
         data = _load()

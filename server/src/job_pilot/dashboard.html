@@ -104,6 +104,7 @@ details summary { display: inline-flex; min-height: 28px; align-items: center; c
 .list > li { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s2) 10px var(--s4); } .list > li + li { border-top: 1px solid var(--line); }
 .list .grow { flex: 1; min-width: 0; } .list .grow > *, .list .grow h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list .grow p { font-size: var(--t-sm); color: var(--dim); }
 .list .grow p.wrap { white-space: pre-line; }
+#first .lead { margin: 0 0 var(--s5); } .card.welcome { margin-bottom: var(--s5); } .welcome { max-width: 40rem; padding: var(--s5); } .welcome form { display: grid; gap: var(--s4); margin: var(--s5) 0 var(--s4); } .welcome input[type="file"] { padding: 6px var(--s3); height: auto; } .welcome form .row { margin: 0; }
 .empty { padding: var(--s6) var(--s5); border: 1px dashed var(--edge); border-radius: var(--r); color: var(--ink2); } .empty p { margin-top: var(--s1); max-width: 52ch; color: var(--dim); } .empty .btn { margin-top: var(--s3); }
 .pipe { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); padding: var(--s2); }
 .pipe button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: var(--s2) var(--s3); border: 0; border-radius: var(--r-in); background: none; color: var(--ink2); } .pipe b { font-size: var(--t-lg); font-weight: 650; color: var(--ink); }
@@ -282,7 +283,7 @@ function side() {
 }
 
 // ---------------------------------------------------------------- queue
-const TASK = { find: ["Find new jobs", "Searching the boards you follow"], triage: ["Rate new jobs", "Comparing them with your profile"], run: ["Apply to the best matches", "Choosing which jobs to apply to"], ask: ["Your request", ""] };
+const TASK = { setup: ["Set up your profile", "Reading your resume"], find: ["Find new jobs", "Searching the boards you follow"], triage: ["Rate new jobs", "Comparing them with your profile"], run: ["Apply to the best matches", "Choosing which jobs to apply to"], ask: ["Your request", ""] };
 const yours = e => e.orphaned || ["needs_you", "filled"].includes(e.state);
 const mine = () => S.queue.entries.filter(yours);
 const STEPS = ["Added", "Rated", "Resume", "Form", "Sent"];
@@ -338,9 +339,11 @@ function needs(e) {
   const main = e.actions.filter(a => ACTION[a]).map((a, i) => { const [text, path, body] = ACTION[a](e), b = el("button", { type: "button", class: "btn" + (i ? "" : " go"), onclick: () => act(b, path, { id: e.id, ...body }) }, text); return b; });
   const choices = e.choices.map(c => { const b = el("button", { type: "button", class: "btn", onclick: () => act(b, "reply", { id: e.id, text: c }) }, c); return b; });
   return el("li", { class: "card you" }, who(e), first && el("p", { class: "msg" }, first), e.message && el("p", { class: "msg" }, e.message),
+    e.kind === "setup" && S.setup.draft && (() => { const b = el("button", { type: "button", class: "btn go", onclick: () => act(b, "draft", {}) }, "Open the draft resume"); return el("div", { class: "row" }, b); })(),
     Object.entries(e.questions).map(([k, t]) => answerForm(k, t, kinds[k], e.id)), choices.length > 0 && el("div", { class: "row" }, choices),
     e.actions.includes("reply") && !Object.keys(e.questions).length && replyForm(e), el("div", { class: "row" }, main, e.job_id && el("button", { type: "button", class: "btn", onclick: () => details(e.job_id) }, "Details"), e.actions.includes("remove") && removeButton(e)), log(e));
 }
+function needsYou() { const m = mine(); return m.length ? [el("section", { class: "group" }, el("h2", {}, "Needs you", el("span", { class: "num" }, m.length)), el("ul", {}, m.map(needs)))] : []; }
 function working(e) {
   const status = S.jobs.find(j => j.job_id === e.job_id)?.status, at = e.state === "submitting" ? 4 : REACHED[status] || 0;
   return el("li", { class: "card" }, who(e), e.kind === "job" && el("ol", { class: "steps", "aria-label": "Progress" }, STEPS.map((s, i) => el("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, s))),
@@ -403,6 +406,29 @@ function command() {
     t.value = left.join("\n"); said(why);
   } }, el("label", { htmlFor: "cmd", class: "visually-hidden" }, "Paste job links, or tell Claude what to do"), t, b);
   return el("section", { class: "cmd", "aria-label": "Ask Claude" }, f, el("p", { id: "cmd-help", class: "help", "aria-live": "polite" }), el("div", { class: "row quick", id: "quick" }));
+}
+
+// ---------------------------------------------------------------- first visit
+const settingUp = () => S.queue.entries.some(e => e.kind === "setup" && !["done", "failed"].includes(e.state));
+function welcome() {
+  const help = el("p", { id: "w-help", class: "help", "aria-live": "polite" }), b = el("button", { class: "btn go", type: "submit" }, "Set up my profile");
+  const bad = (m, i) => { help.textContent = m; help.className = "help" + (m ? " bad" : ""); i?.focus(); };
+  const f = (id, label, hint, props = {}) => el("div", {}, el("label", { htmlFor: "w-" + id }, label), el("input", { id: "w-" + id, name: id, class: "field", type: "text", autocomplete: "off", "aria-describedby": "w-help", placeholder: hint, ...props }));
+  return [el("section", { class: "card welcome" }, el("h1", {}, "Welcome to job-pilot"), el("p", { class: "msg" }, "Add your resume and say what you want. Claude reads it, checks the details with you here, and then you can start finding jobs."),
+    el("form", { novalidate: true, onsubmit: async ev => {
+      ev.preventDefault();
+      const i = n => ev.target.elements[n], file = i("resume").files[0];
+      if (!file) return bad("Choose your resume first.", i("resume"));
+      if (file.size > 8 * 1024 * 1024) return bad("That file is too big. The limit is 8 MB.", i("resume"));
+      for (const n of ["roles", "places", "years"]) if (!i(n).value.trim()) return bad("Fill this in first.", i(n));
+      bad(""); b.disabled = true;
+      try {
+        const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+        await act(b, "setup", { name: file.name, file: url.slice(url.indexOf(",") + 1), roles: i("roles").value, places: i("places").value, years: i("years").value }, bad);
+      } catch { bad("That file could not be read. Try again.", i("resume")); } finally { b.disabled = false; }
+    } }, f("resume", "Your resume (PDF, Word or LaTeX)", null, { type: "file", accept: ".pdf,.docx,.tex" }), f("roles", "Which roles do you want?", "Backend engineer, data engineer"), f("places", "Where?", "Remote in the US, or Example City"),
+      f("years", "Years of full-time experience", "0 if you are just starting", { inputMode: "decimal" }), help, el("div", { class: "row" }, b)),
+    el("p", { class: "quiet small" }, "Your resume is saved only on this computer, in your job-pilot folder. Claude reads it to set you up. Nothing is sent to an employer without your say."))];
 }
 
 // ---------------------------------------------------------------- jobs
@@ -575,10 +601,20 @@ function render(force) {
   if (!S) return;
   top_(); side();
   const v = $("#view");
+  const first = view.at === "home" && S.setup.needed && !S.jobs.length && !S.applications.length;
+  if (first !== !!$("#first") && view.at === "home") v.replaceChildren();
+  if (first) {
+    if (!$("#first")) { v.replaceChildren(el("div", { id: "first" }), el("div", { id: "needs", class: "needs" }), el("div", { id: "feed" })); for (const k of ["first", "feed", "needs", "view"]) delete drawn[k]; }
+    if (drawn.first !== String(settingUp())) delete drawn.first;      // the sent form still holds text, so draw would keep it
+    draw($("#first"), "first", settingUp(), () => settingUp() ? [el("h1", {}, "Setting up your profile"), el("p", { class: "lead" }, "Keep this page open. Claude asks here when it needs you.")] : welcome());
+    draw($("#needs"), "needs", [mine(), S.questions, S.setup], needsYou);
+    draw($("#feed"), "feed", [S.queue, S.permission], () => S.queue.entries.length ? feed() : []);
+    return;
+  }
   if (view.at === "home") {
     if (!$("#feed")) { v.replaceChildren(command(), el("div", { id: "needs", class: "needs" }), el("div", { id: "activity" }), el("div", { class: "cols" }, el("div", { id: "feed" }), el("div", { id: "aside", class: "aside" }))); for (const k of ["feed", "aside", "quick", "needs", "activity", "view"]) delete drawn[k]; }
     draw($("#quick"), "quick", [S.queue.entries.map(e => [e.kind, e.state]), S.jobs.filter(j => j.status === "found").length], quick);
-    draw($("#needs"), "needs", [mine(), S.questions], () => { const m = mine(); return m.length ? [el("section", { class: "group" }, el("h2", {}, "Needs you", el("span", { class: "num" }, m.length)), el("ul", {}, m.map(needs)))] : []; });
+    draw($("#needs"), "needs", [mine(), S.questions, S.setup], needsYou);
     draw($("#activity"), "activity", [S.applications.map(a => a.date), new Date().toDateString()], activity);
     draw($("#feed"), "feed", [S.queue, S.permission, S.jobs.map(j => j.status)], feed);
     draw($("#aside"), "aside", [S.best, S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], aside);
@@ -592,7 +628,7 @@ let lost = false;
 async function refresh() {
   try { S = await call("state"); } catch (e) {
     lost = true;
-    notice(e.status === 403 ? "This link has expired. Run /job-pilot:job-search dashboard again for a new one." : e.status ? e.message : "Claude Code has closed, so this page stopped updating. Your data is safe. Run /job-pilot:job-search dashboard to reopen it.");
+    notice(e.status === 403 ? "This link has expired. Run /job-pilot:job-search again for a new one." : e.status ? e.message : "Claude Code has closed, so this page stopped updating. Your data is safe. Run /job-pilot:job-search to reopen it.");
     if (!S) $("#view").replaceChildren(el("div", { class: "empty" }, el("h2", {}, "Can’t read your jobs"), el("p", {}, "See the message at the top of the page.")));
     return;
   }

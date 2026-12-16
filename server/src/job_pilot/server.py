@@ -318,7 +318,7 @@ def open_dashboard() -> str:
 @tool
 def queue_next() -> str:
     """Take the next thing the user asked for on the dashboard: a job to apply to, or a task (find, triage,
-    run, ask). Returns this session's unfinished entry first. Only one session can work the queue.
+    run, ask, setup). Returns this session's unfinished entry first. Only one session can work the queue.
     NONE means nothing to do now: the reply then gives a shell command to run in the background, which
     ends when there is. Being queued is NOT permission to submit: submit_check still decides."""
     try:
@@ -367,7 +367,7 @@ def queue_update(entry_id: str, state: str | None = None, message: str | None = 
             the user to submit); submitted (only after submit_log); failed (say why in message); done (a task
             is finished; for `run`, the server then queues the best jobs itself).
         message: one short sentence for the user, without form answers or personal details. For an `ask`
-            task it is your reply to them, and may have several lines.
+            or `setup` task it is your reply to them, and may have several lines.
         questions: with needs_you, the missing facts: {"answers.<field>": "the question"}. Use the key
             "company" to ask for the company's name. The user's answer is saved to facts.yaml by the page,
             and the entry goes back to the queue.

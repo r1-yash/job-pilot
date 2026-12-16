@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import shutil
@@ -267,3 +268,56 @@ def test_whats_working_panel(web):
     assert not rows["ats"]["greenhouse"]["enough"] and rows["fit"]["85+"]["n"] == 5 and rows["role"]["SWE"]["n"] == 5
     page = web.ask("/")[1]
     assert "too few to judge" in page and " style=" not in page
+
+
+# ---------------------------------------------------------------- the welcome page
+FORM = {"name": "../../My CV.PDF", "file": base64.b64encode(b"%PDF-1.7 made up").decode(),
+        "roles": "Backend\nengineer", "places": "Remote", "years": "0"}
+
+
+def test_setup_keeps_the_resume_and_queues_one_task(web):
+    facts = (web.home / "facts.yaml").read_bytes()
+    assert web.state()["setup"] == {"needed": True, "draft": False}
+    assert web.do("setup", **FORM)[0] == 200
+    saved = web.home / "resume" / "original.pdf"
+    assert saved.read_bytes() == b"%PDF-1.7 made up" and [p.name for p in saved.parent.iterdir()] == ["original.pdf"]
+    assert web.do("setup", **FORM) == (400, {"error": "Setup is already running."})
+    out = server.queue_next()
+    assert "kind: setup" in out and str(saved) in out and "Roles I want: Backend engineer" in out
+    assert (web.home / "facts.yaml").read_bytes() == facts                # only the session writes the profile
+    e = queue.next_entry()
+    queue.update(e["id"], "needs_you", "Name: Your Name\nEmail: you@example.com", choices=["Looks right"])
+    assert web.state()["queue"]["entries"][0]["message"].count("\n") == 1
+    assert web.do("reply", id=e["id"], text="Looks right")[0] == 200
+    e = queue.next_entry()
+    assert e["reply"] == "Looks right" and str(saved) in e["text"]
+
+
+@pytest.mark.parametrize("change", [
+    {"name": "cv.exe"}, {"file": "not base64!"}, {"file": base64.b64encode(b"MZ").decode()}, {"years": "three"},
+    {"years": "nan"}, {"years": "-1"}, {"roles": " "}, {"places": "x" * 501}])
+def test_setup_refuses_bad_input(web, change):
+    assert web.do("setup", **{**FORM, **change})[0] == 400
+    assert not (web.home / "resume").exists() and queue.view()["entries"] == []
+
+
+def test_setup_takes_a_big_file_but_not_too_big(web, monkeypatch):
+    big = base64.b64encode(b"%PDF" + b"x" * 100_000).decode()
+    assert web.do("task", kind="setup", text="x")[0] == 400
+    assert web.do("setup", **{**FORM, "file": big})[0] == 200
+    queue.remove(queue.view()["entries"][0]["id"])
+    monkeypatch.setattr(dashboard, "MAX_RESUME", 50_000)
+    assert web.do("setup", **{**FORM, "file": big})[0] in (400, 413)
+
+
+def test_the_draft_opens_and_an_approved_master_ends_setup(web, monkeypatch):
+    opened = []
+    monkeypatch.setattr(dashboard, "_open_file", opened.append)
+    assert web.do("draft")[0] == 400 and not opened
+    (web.home / "resume").mkdir()
+    (web.home / "resume" / "master.draft.pdf").write_bytes(b"%PDF")
+    assert web.state()["setup"] == {"needed": True, "draft": True}
+    assert web.do("draft", path="/etc/hosts")[0] == 200 and opened == [str(web.home / "resume" / "master.draft.pdf")]
+    (web.home / "resume" / "master.draft.pdf").unlink()
+    (web.home / "resume" / "master.tex").write_text("x")
+    assert web.state()["setup"] == {"needed": False, "draft": False}

@@ -1,7 +1,7 @@
 ---
 name: job-search
-description: Job-search pipeline. Sets up the user's profile from their resume (init), finds roles on public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday), triages each job description against the user's own facts as apply/stretch/skip, tailors a fact-checked resume PDF of the length set for the user's experience level, and fills applications in the browser (pilotfish), submitting by itself only if the user chose auto-submit and every guardrail passes. Can also open a local dashboard where the user queues jobs to apply to. Use when the user runs /job-pilot:job-search or asks to set up a job search, to find, triage, prepare or apply to jobs, or to open the dashboard.
-argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N] | dashboard | benchmark <job_id> [<job_id> ...]"
+description: Job-search pipeline. Sets up the user's profile from their resume (init), finds roles on public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday), triages each job description against the user's own facts as apply/stretch/skip, tailors a fact-checked resume PDF of the length set for the user's experience level, and fills applications in the browser (pilotfish), submitting by itself only if the user chose auto-submit and every guardrail passes. Can also open a local dashboard where the user queues jobs to apply to. Use when the user runs /job-pilot:job-search, with or without a mode, or asks to set up a job search, to find, triage, prepare or apply to jobs, or to open the dashboard.
+argument-hint: "(nothing: start, or open the dashboard) | init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N] | dashboard | benchmark <job_id> [<job_id> ...]"
 ---
 
 # /job-pilot:job-search
@@ -98,10 +98,42 @@ Don't stop for wording, for which project to mention, for optional fields, for "
 
 ---
 
+## Start (no mode given)
+
+`/job-pilot:job-search` alone is how most people start, the first time and every time. They may never have used a terminal, so keep the chat short and plain: no file names, tool names or setting names unless they ask.
+
+1. Do [Install missing tools](#install-missing-tools).
+2. Call `init_workspace`.
+3. Go on with [`dashboard` mode](#mode-dashboard) and work the queue. A new user sees a welcome page there that asks for their resume and what they want, and sends you a `setup` entry. Don't ask for those in the chat as well.
+
+Say one line once it is open: they can use the page, or just tell you what they want here. Both always work. If they type a request in the chat, do it with the mode that fits, even if setup came from the page. If they would rather set up in the chat, use `init`.
+
+## Install missing tools
+
+Used by the start, `init` and `doctor`. It works even when the job-pilot tools are missing from this session.
+
+1. Check with the shell: `uv --version`, `node --version` (18 or newer), `command -v npx` and `tectonic --version`. Look in `~/.local/bin` too: a tool there but not on PATH needs only a new terminal. If all are there, say nothing and go on.
+2. Tell the user what is missing, what each is for (uv runs job-pilot, Node.js runs the browser, tectonic builds the PDFs), and the exact commands. Ask once for all of them. **Install nothing until they say yes.** If they say no, give them the commands and stop if uv is missing.
+3. Install only what is missing:
+
+   | | macOS with Homebrew | Linux, WSL, or macOS without Homebrew |
+   |---|---|---|
+   | uv | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+   | Node.js 18+ | `brew install node` | macOS: the installer from https://nodejs.org. Linux: their package manager or https://nodejs.org |
+   | tectonic | `brew install tectonic` | `mkdir -p ~/.local/bin && cd ~/.local/bin && curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net \| sh` |
+
+   - Never use `sudo` and never install Homebrew yourself. If a step needs a password, give the user the command to run in their own terminal.
+   - Use only these sources. If one fails, show the error and stop. On native Windows, suggest WSL.
+4. Run the checks again and report what was installed.
+5. If uv or Node.js was missing, or a tool is not on PATH, tell the user: *"Close Claude Code, open a new terminal, start it again and run `/job-pilot:job-search`."* Then stop: the servers start only with a new session. If only tectonic was missing and it is on PATH, go on.
+
+If everything is installed but the job-pilot tools are still missing, ask the user to open `/mcp` and reconnect job-pilot, or to restart Claude Code.
+
 ## Mode: `init` (first run, or to redo the profile)
 
 Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume. The master holds everything and may be longer than a tailored resume. Every tailored resume is `resume.pages` long (see [Experience level](#experience-level-every-mode)).
 
+0. **Tools.** Do [Install missing tools](#install-missing-tools) first. The job-pilot server can't start without uv, so this step uses only the shell.
 1. **Workspace.** Call `init_workspace`.
    - If it reports **ACTION NEEDED** (upload folder just created), tell the user: *"Run `/mcp` and reconnect pilotfish (or restart Claude Code) once, so the browser can start."* Carry on meanwhile; the browser is needed only for `apply`.
    - If `facts.yaml` already exists with real content, ask whether to update it or start over. Never discard confirmed answers silently.
@@ -178,9 +210,9 @@ Goal: a confirmed `facts.yaml`, a `targets.yaml`, and an approved master resume.
 
 ## Mode: `doctor`
 
-1. Call `doctor` and show its report.
+1. Call `doctor` and show its report. If that tool is missing from this session, or the report says uv, Node.js or tectonic is missing, do [Install missing tools](#install-missing-tools).
 2. Then check the browser yourself; the server can't see other MCP servers. Are the pilotfish tools (`mcp__plugin_job-pilot_pilotfish__browser_*`, including `browser_upload`) available in this session?
-   - If not: it usually means the upload folder was missing when Claude Code started. Run `init_workspace`, then ask the user to `/mcp` → reconnect pilotfish, or restart. It can also mean Node.js/npx is missing (`doctor` shows that).
+   - If not: it usually means Node.js/npx was missing when Claude Code started (`doctor` shows that). Install it, then ask the user to restart Claude Code, or to open `/mcp` and reconnect pilotfish.
 3. List every problem with its one-line fix.
 
 ## Mode: `find`
@@ -444,6 +476,7 @@ A page on the user's own computer that replaces the terminal: they press a butto
    | `triage` | `triage all-new` | `done`: how many are good matches, stretches and skips |
    | `run` | There are fewer than `count` good matches. Triage what isn't rated yet; if that isn't enough, `find` and triage once more. Don't prepare or apply. | `done`: the server then queues the best `count` jobs, which come back one by one |
    | `ask` | What the user typed, like a request in the chat. Use any mode it needs. | `done`, with your reply as the message |
+   | `setup` | [Setup from the page](#setup-from-the-page) | `done`: what they can do next |
    | `job` | Steps 4 to 6 | `submitted`, `filled` or `failed` |
 
    Send a short message as you go, such as "Rated 40 of 153".
@@ -466,7 +499,26 @@ A page on the user's own computer that replaces the terminal: they press a butto
      - **No confirmation and no such error:** set `needs_you`. The page asks the user whether it was sent. Never click twice.
    - **Otherwise:** set the tracker to `filled`, then `queue_update` to `filled`. The message says what is left for them, in the order they should do it. The user submits in the browser window and confirms on the page, which logs it. Don't log it again.
    - **It can't be done** (posting closed, resume can't pass the fact-check, a document is required that the user doesn't have): set the tracker to `skipped` with the reason, then `failed` here, and say why. If trying again later could work, such as after a rate limit, leave the tracker as it is and add `can_retry=true`.
-7. Go back to step 2 until the user stops you. If the user asks for something else meanwhile, do it, then go back.
+7. **Always go back to step 2**, until the user stops you: after `needs_you`, `parked` and `filled` just as after `done`. The answer comes through `queue_next`. If you end your turn without the background wait from step 2 running, nobody hears the user's reply and the page looks frozen. If the user asks for something else meanwhile, do it, then go back.
+
+### Setup from the page
+
+The entry's text holds the path of the resume, the roles and places the user wants, and their years of experience. Follow `init` from step 2, with these differences. Every rule about confirming, and never inventing, still holds.
+
+- **Talk on the page only.** To ask, set `needs_you` with a message and, where it helps, `choices`. Then call `queue_next` at once and start the wait it gives; don't repeat the question in the chat. The user's reply comes back with the entry from `queue_next`. Before you go on, look at `facts.yaml`, `targets.yaml` and `resume/` to see which steps are done.
+- **Don't ask what they already told you.** Roles, places and years are in the text. Derive the level and the search filters from them.
+- **If a profile already exists**, ask whether to update it or start over before you change anything.
+- **Confirm in as few messages as you can**, each under 3,000 characters, with the choice "Looks right". Plain text with line breaks: the page shows no Markdown.
+  1. Contact details with every link, education, and each job with its bullets.
+  2. Projects, skills, achievements, the level, the roles and places, and anything the resume left unclear. Ask which skills they might be assumed to have but don't.
+
+  If one won't fit, split it: never leave out something you are about to save. Write a section to `facts.yaml` only after they confirm it.
+- **Companies to watch:** suggest some that fit and that you checked with `fetch_jobs company=<slug> dry_run=true`, and ask which to keep or add. `find` has nothing to search without them.
+- **The master resume:** build it and compare it as in step 8. Then set `needs_you` with what you compared, and the choices "Approve it" and "Change something". The page shows a button that opens the PDF. Only "Approve it", or a reply that clearly says so, counts as approval.
+- **Leave `apply_policy` as it is**, with everything off, and use the default resume length. Skip the other form answers: forms ask when they need them, and the Profile page lists them. For mid and senior, the extra facts in step 5 are asked the same way.
+- **Finish** with `done`: they can press **Find new jobs**, and job-pilot fills forms but leaves the submit click to them. Say in the chat, once, that they can change that by telling you "turn auto-submit on", and what else they can choose (step 11).
+- To send a different resume, they press **Remove** on the setup card and fill in the welcome page again.
+- If the resume can't be read, set `failed` and say why. The welcome page comes back.
 
 ## Applications made outside job-pilot
 

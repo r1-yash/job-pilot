@@ -9,8 +9,8 @@
       }
     },
     "pilotfish": {
-      "command": "npx",
-      "args": ["-y", "@gaiventures/pilotfish-mcp@^0.1.142"],
+      "command": "sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/pilotfish.sh"],
       "env": {
         "PILOTFISH_UPLOAD_DIR": "${user_config.job_pilot_home}/upload"
       }

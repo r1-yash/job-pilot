@@ -15,6 +15,8 @@ Nothing here may write to stdout: it carries the MCP protocol.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 import json
 import os
@@ -26,9 +28,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import answers, config, doctor, gate, outcomes, paths, permission, queue, tracker, usage, versions
+from . import answers, config, doctor, gate, outcomes, paths, permission, queue, resume, tracker, usage, versions
 
 MAX_BODY = 64 * 1024
+MAX_RESUME = 8 * 1024 * 1024
+RESUME_TYPES = {".pdf": b"%PDF", ".docx": b"PK", ".tex": b""}      # and how such a file starts
 JOB_FIELDS = ("job_id", "company", "title", "location", "url", "verdict", "fit_score", "status", "notes", "found_date")
 
 
@@ -66,6 +70,16 @@ def _applications(rows: list[dict], changes: list[dict], entries: list[list[str]
     return sorted(out, key=lambda a: a["date"], reverse=True)
 
 
+def _setup(facts: dict) -> dict:
+    """Whether the profile still has to be made, and whether a master resume waits for the user's approval."""
+    master = resume.master_path(facts)
+    return {"needed": not master.is_file(), "draft": _draft(facts).is_file()}
+
+
+def _draft(facts: dict):
+    return (resume.master_path(facts).parent / resume.DRAFT_NAME).with_suffix(".pdf")
+
+
 def state() -> dict:
     facts = config.facts(required=False)
     policy = config.policy(facts)
@@ -75,6 +89,7 @@ def state() -> dict:
     return {
         "policy": {k: policy.get(k) is True for k in ("auto_submit", "auto_consent", "auto_verify_code")}
                   | {"left_today": queue.left_today(policy), "cap": policy.get("daily_submit_cap")},
+        "setup": _setup(facts),
         "best": [r["job_id"] for r in queue.best_jobs()] if policy else [],
         "permission": permission.waiting() if q["worker_alive"] else None,
         "queue": q,
@@ -108,12 +123,53 @@ def do_apply(b: dict) -> None:
 
 def do_task(b: dict) -> None:
     kind = _text(b, "kind")
+    if kind == "setup":
+        raise BadRequest("add your resume first")
     if not queue.add_task(kind, b.get("count"), _text(b, "text", required=False))[1]:
         raise BadRequest("That is already in the queue.")
 
 
 def do_reply(b: dict) -> None:
     queue.reply(_text(b, "id"), _text(b, "text"))
+
+
+def do_setup(b: dict) -> None:
+    """The welcome page: keep the resume in the data folder and queue the setup. The session writes the profile."""
+    name, want = _text(b, "name"), {k: " ".join(_text(b, k).split()) for k in ("roles", "places", "years")}
+    kind = next((t for t in RESUME_TYPES if name.lower().endswith(t)), None)
+    if kind is None:
+        raise BadRequest("Choose a PDF, Word (.docx) or LaTeX (.tex) file.")
+    if max(map(len, want.values())) > 500:
+        raise BadRequest("that is too long")
+    try:
+        years = float(want["years"])
+    except ValueError:
+        years = -1
+    if not 0 <= years <= 60:
+        raise BadRequest("Type your years of experience as a number, such as 3. Use 0 if you are just starting.")
+    try:
+        data = base64.b64decode(_text(b, "file"), validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise BadRequest("That file could not be read. Try again.") from e
+    if len(data) > MAX_RESUME:
+        raise BadRequest("That file is too big. The limit is 8 MB.")
+    if not data.startswith(RESUME_TYPES[kind]):
+        raise BadRequest(f"That doesn't look like a {kind} file.")
+    if any(e["kind"] == "setup" and e["state"] in queue.OPEN for e in queue.view()["entries"]):
+        raise BadRequest("Setup is already running.")
+    path = paths.resume_dir() / f"original{kind}"           # our own name, never the one the browser sent
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    queue.add_task("setup", text=f"Resume: {path}\nRoles I want: {want['roles']}\nWhere: {want['places']}\n"
+                                 f"Years of full-time experience: {want['years']}")
+
+
+def do_draft(b: dict) -> None:
+    """Open the master resume that waits for the user's approval."""
+    pdf = _draft(config.facts(required=False))
+    if not pdf.is_file():
+        raise BadRequest("There is no draft to look at yet.")
+    _open_file(str(pdf))
 
 
 # Files of one tracked job, for reading. The job ID must be in the tracker, so it can't name another folder.
@@ -210,7 +266,7 @@ def do_log(b: dict) -> None:
         raise BadRequest(out)
 
 
-ACTIONS = {"add": do_add, "apply": do_apply, "task": do_task, "reply": do_reply, "job": do_job, "resume": do_resume, "retry": do_retry, "sent": do_sent, "remove": do_remove,
+ACTIONS = {"setup": do_setup, "draft": do_draft, "add": do_add, "apply": do_apply, "task": do_task, "reply": do_reply, "job": do_job, "resume": do_resume, "retry": do_retry, "sent": do_sent, "remove": do_remove,
            "answer": do_answer, "outcome": do_outcome, "log": do_log}
 REFUSED = (BadRequest, queue.QueueError, tracker.TrackerError, config.ConfigError, ValueError)
 
@@ -271,11 +327,12 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         if not self._allowed(change=True) or not self._authorized():
             return
-        action = ACTIONS.get(urlsplit(self.path).path.removeprefix("/api/"))
+        name = urlsplit(self.path).path.removeprefix("/api/")
+        action, limit = ACTIONS.get(name), MAX_RESUME * 4 // 3 + MAX_BODY if name == "setup" else MAX_BODY
         if action is None:
             return self._json(404, {"error": "not found"})
         length = self.headers.get("Content-Length") or ""
-        if not length.isdigit() or int(length) > MAX_BODY:
+        if not length.isdigit() or int(length) > limit:
             return self._json(413, {"error": "that is too long"})
         try:
             body = json.loads(self.rfile.read(int(length)))
