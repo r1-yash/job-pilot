@@ -1,11 +1,12 @@
 # HANDOFF
 
-Where job-pilot stands, for the next person (or session) picking it up. Last updated 2026-12-15.
+Where job-pilot stands, for the next person (or session) picking it up. Last updated 2026-12-16.
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.3.2. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.3.2. No earlier version was tagged. There is no git tag or GitHub release yet.
-- 282 server tests pass (`cd server && uv run pytest`), locally and in CI on Python 3.10 and 3.13, with tectonic, so no test is skipped.
+- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.4.0. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.4.0. No earlier version was tagged. There is no git tag or GitHub release yet.
+- 366 server tests pass locally (`cd server && uv run pytest`), with tectonic, so no test is skipped. 0.4.0 has not been pushed yet, so CI (Python 3.10 and 3.13) has not run on it.
+- Everything new in 0.4.0 is covered by unit tests only. Nobody has run it in Claude Code or looked at it in a browser yet (see Known gaps).
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
 - Workflow: commit on `main` by topic, run the tests and the scan, push directly. No pull requests.
@@ -60,6 +61,18 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - **`best_jobs`** (for `run` and the page's Best matches) asks `gate.problems` about everything but auto-submit, the cap and the status. It takes one job per company and leaves out jobs that failed for good.
 - **Design:** the look is adapted from BoardUI (MIT, `THIRD_PARTY_NOTICES.md`). Its React and Tailwind code isn't used, so the page stays one file with no build step. The grid of applications per day is our own, and counts the dates in the submissions log. Pointing at or tapping a day shows its count (`data-tip`).
 
+**Feedback loop** (`outcomes.py`, `versions.py`)
+- `outcomes_summary` puts each application in one bucket: responded, rejected, silent or waiting. An interview followed by a rejection counts as responded. Setting a job back to `submitted` undoes a mistaken outcome.
+- The `replied` status means they heard back, but it isn't an interview yet.
+- Triage may move `fit_score` by 5 points at most, after the verdict is set. Otherwise past outcomes could turn a stretch into an `apply` that auto-submit may send. This is a rule in the skill, not in code.
+- Each application keeps `resume_version` and `master_version` hashes, and its PDF in `sent/`. Nearly every tailored PDF is unique, so `master_version` is the one worth comparing.
+- Old trackers gain the new columns on their next write.
+
+**Benchmark** (`benchmark.py`, `usage.py`)
+- `benchmark_report` picks the next run, marks its start and end, and writes the report. The run ID in its reply shows up in the session log, which gives `usage.py` the exact window to count.
+- Totals cover only jobs that both browsers filled completely, since a run that stops early looks cheap.
+- `benchmarks/runs.json` is also the list of jobs blocked from auto-submit. Deleting it lifts the block.
+
 **Setup**
 - `init_workspace` creates the data folder from `templates/`.
 - `doctor` checks tools, the data folder, the upload folder, the profile, targets and the tracker.
@@ -67,10 +80,11 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 **Skill** (`skills/job-search/SKILL.md`)
 - Modes: init, doctor, find, triage, status, prepare, apply, run and dashboard.
 - Hard rules 1–7.
-- `init` asks about three `apply_policy` settings. Claude changes each only when the user asks, and each defaults to `false`:
+- `init` asks about four `apply_policy` settings. Claude changes each only when the user asks, and each defaults to `false`:
   - `auto_submit`: Claude clicks submit when every check passes.
   - `auto_consent`: Claude ticks consent and acknowledgement items (privacy, terms, recording) and records them in `answers.md`. A statement that the answers are the user's own work is never ticked if Claude wrote any of them.
   - `auto_verify_code`: Claude reads the one code message the job board emails after submit, through an email connector, and types the code. SMS codes stay with the user.
+  - `read_reply_emails`: `status` looks for replies from companies the user applied to, and asks before recording one.
 
 **CI** (`.github/workflows/ci.yml`)
 - Runs on pushes and pull requests to `main`.
@@ -129,6 +143,14 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
   3. The banner clears after a denial. If the turn just stops, it may stay until the user's next message. Fallback: a `Notification` hook with the `permission_prompt` matcher.
   4. Parking and `not_sent`.
   5. A whole Apply to the best run, through to the last job.
+- **0.4.0 is untested live.** To check by hand:
+  1. "What's working" and the Resume column on the Applications page: light, dark and phone width.
+  2. `replied` from the page, and **Open resume** after a real submission.
+  3. `status` with waiting and silent jobs, and the reply check with an email connector.
+  4. Triage's "Past outcomes" section, also with subagents.
+  5. A benchmark on 3 prepared jobs. The Chrome extension's tool names and its upload tool were not checked against a live session.
+- **Days to reply** run to the day the user recorded the reply.
+- **Years required** are read from the posting by a simple pattern, which takes the first requirement it finds.
 - **Other documents** (a transcript, a cover letter file) can't be attached: `stage_upload` and `submit_check` allow only the resume. Such jobs end as failed.
 - **`add_job` on Workday and Workable** is tested only with made-up responses. Greenhouse, Lever, Ashby and SmartRecruiters were checked against real postings.
 - **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
@@ -151,16 +173,17 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 
 ## Decided, not doing
 
-- **Claude in Chrome as the browser.** It can upload any readable file, so the guarantee that only this job's PDF can be uploaded would become a rule in the skill instead of a limit in code. We keep pilotfish. A draft plan exists if this is revisited: make it an opt-in `apply_policy.browser` setting.
+- **Claude in Chrome as the browser for applying.** (The benchmark uses it, and never submits.) It can upload any readable file, so the guarantee that only this job's PDF can be uploaded would become a rule in the skill instead of a limit in code. We keep pilotfish. A draft plan exists if this is revisited: make it an opt-in `apply_policy.browser` setting.
 
 ## Next steps, in order
 
-1. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
-2. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
-3. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
-4. **README demo:** the dashboard picture is in (`docs/dashboard.png`, made-up jobs). Still useful: a short GIF, or pictures of triage output, a tailored PDF and a filled form.
-5. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-6. **Tag the release** and publish a GitHub release with short notes.
+1. **Test 0.4.0 by hand** (the list under Known gaps), then push and check CI. Retake `docs/dashboard.png` with made-up jobs if the home page looks different, and consider a second picture of the Applications page.
+2. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
+3. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
+4. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
+5. **README demo:** the dashboard picture is in (`docs/dashboard.png`, made-up jobs). Still useful: a short GIF, or pictures of triage output, a tailored PDF and a filled form.
+6. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
+7. **Tag the release** and publish a GitHub release with short notes.
 
 Later:
 - `filters.entry_level_anywhere` (finding 3)

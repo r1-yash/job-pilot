@@ -4,7 +4,7 @@
 
 A Claude Code plugin that runs your job search for you, and never makes anything up about you.
 
-**Status: v0.3, early.** It runs on your own machine, inside your own Claude Code. See [Known limitations](#known-limitations).
+**Status: v0.4, early.** It runs on your own machine, inside your own Claude Code. See [Known limitations](#known-limitations).
 
 ![The job-pilot dashboard: a box for job links and requests, a question from Claude, a grid of applications per day, and a job in progress](docs/dashboard.png)
 
@@ -64,11 +64,12 @@ Prefer the chat? `/job-pilot:job-search run` does the whole loop there, and `fin
 | `/job-pilot:job-search doctor` | Check tools, your data folder, your profile and the browser |
 | `/job-pilot:job-search find` | Fetch new postings |
 | `/job-pilot:job-search triage` | Rate every new job apply / stretch / skip |
-| `/job-pilot:job-search status` | Ranked list of rated jobs |
+| `/job-pilot:job-search status` | Ranked list of rated jobs, how long each application has waited, and which kinds get replies |
 | `/job-pilot:job-search prepare <job_id>` | Tailored PDF plus a list of form answers |
 | `/job-pilot:job-search apply <job_id>` | Fill the application form |
 | `/job-pilot:job-search run [N]` | Loop: find, prepare, fill and (if allowed) submit, up to N jobs |
 | `/job-pilot:job-search dashboard` | Open a page in your browser to do all of this with buttons, and to track applications |
+| `/job-pilot:job-search benchmark <job_id> ...` | Compare two browsers on the same forms, without submitting (see [Benchmark](#benchmark)) |
 
 ## Dashboard
 
@@ -82,7 +83,7 @@ A page on your own computer opens in your browser. Press a button, paste a job l
 |---|---|
 | **Home** | Paste job links or type any request. Find new jobs, rate them, or apply to the best few with one button. Watch progress, answer what Claude asks, and see how many applications went out each day of the last year (point at a day for its count) |
 | **Jobs** | Search and filter your jobs, read why each got its rating, open its resume and form answers, and apply to one or several |
-| **Applications** | Record interviews, offers and rejections, each with its date, and add applications you made yourself |
+| **Applications** | Record replies, interviews, offers and rejections, each with its date. Open the exact resume you sent. See which roles, job boards, fit scores and resumes get replies. Add applications you made yourself |
 | **Profile** | Fill in facts that forms ask for and your profile lacks |
 | **Usage** | See roughly how many tokens each job and each day used |
 
@@ -93,6 +94,15 @@ A page on your own computer opens in your browser. Press a button, paste a job l
 - **Only one session works the queue**, because all sessions share one `upload/` folder.
 - **If a session closes just as it was submitting**, the page asks you whether the application was sent before anything is tried again.
 - **It is private.** The page is reachable only from your computer, with the key in its link, and loads nothing from the internet. It can't change your auto-submit settings: say those in Claude Code.
+
+### What's working
+
+job-pilot compares the replies you record by role, job board, fit score and resume.
+
+- **Reply rates** leave out applications still waiting. A group with fewer than 5 settled ones is greyed out, because it is too few to judge.
+- **Silent** means no answer for 30 days (`no_response_days` in `facts.yaml`). It is only shown, never recorded as an outcome.
+- **Triage uses it a little.** It may move a fit score by up to 5 points, to put better jobs first. It never changes a job's rating, so it can't make a job eligible for auto-submit.
+- **Resumes** appear as short codes: one for the PDF you sent, and one for the master it came from. Compare masters, since almost every tailored PDF is different.
 
 ### Token counts
 
@@ -138,13 +148,14 @@ Everything about you lives in one folder on your machine (the `job_pilot_home` y
   facts.yaml          your profile: the only source of truth about you
   targets.yaml        your experience level, companies to watch, title/location filters
   tracker.csv         one row per job, with its rating and status
-  jobs/<job_id>/      the job description, triage notes, tailored resume and PDF, form answers
+  jobs/<job_id>/      the job description, triage notes, tailored resume and PDF, form answers; sent/ keeps the PDF you applied with
   resume/master.tex   your approved master resume (any length)
   upload/             the only folder the browser can upload from
   submissions.log     one line per submitted application
   history.csv         every status change, with its date
   queue.json          what you asked for on the dashboard
   usage.json          token totals
+  benchmarks/         benchmark runs and reports
 ```
 
 Starter versions of these files are in [`templates/`](templates/).
@@ -167,7 +178,7 @@ You don't write anything by hand. Claude builds your profile by reading your res
 - **Profile.** During `init`, Claude drafts your education, experience, projects and skills from your resume and checks each section with you before saving it.
 - **`answers:`** Your answers to application-form questions (work authorization, expected salary, start date...). Whenever a form needs one that's missing, Claude asks you and saves the answer here, so you're never asked twice.
 - **`notes:`** Other true facts you mention that aren't on your resume, each with the date you confirmed it.
-- **Your applications.** Every application is kept in `tracker.csv` and `submissions.log`, including ones you made yourself: just tell Claude "I applied to Example Corp for the backend role". Triage shows your past applications to each company, and `status` asks whether you've heard back and records rejections, interviews and offers. Each change is dated in `history.csv`. There is no backup, so copy the folder if you move to a new computer.
+- **Your applications.** Every application is kept in `tracker.csv` and `submissions.log`, including ones you made yourself: just tell Claude "I applied to Example Corp for the backend role". Triage shows your past applications to each company, and `status` asks whether you've heard back and records replies, interviews, offers and rejections. With `read_reply_emails: true` and an email connector, it first looks in your email for messages from those companies, and asks you before recording anything. It saves no email. It is off by default. Each change is dated in `history.csv`. There is no backup, so copy the folder if you move to a new computer.
 
 Only what you said or confirmed is saved, never Claude's guesses. Nothing about you goes into Claude's memory or project instruction files. To correct something, tell Claude or edit `facts.yaml`.
 
@@ -187,6 +198,7 @@ apply_policy:
   only_verdict: apply        # only jobs rated "apply" are auto-submitted
   auto_consent: false        # true = tick consent checkboxes (privacy, terms, recording) for you
   auto_verify_code: false    # true = read a code emailed after submit from your email
+  read_reply_emails: false   # true = look in your email for replies to your applications (not about submitting)
   reapply_cooldown_days: 90  # no auto-submit to a company you applied to this recently (null = off)
   hold:                      # never auto-submitted
     companies: []
@@ -200,6 +212,7 @@ Even with it on, a job is submitted only if **all** of these hold:
 | Auto-submit is on, the job is rated `apply`, its resume is ready | code (`submit_check`) |
 | Under today's cap, not on hold, not submitted before | code (`submit_check`) |
 | No application to the same company in the last `reapply_cooldown_days` (90 by default), including ones you made yourself | code (`submit_check`) |
+| The job was never used in a [benchmark](#benchmark) | code (`submit_check`) |
 | The upload folder holds exactly this job's fact-checked PDF | code (`stage_upload`, `submit_check`) |
 | That PDF has your chosen page count, or one fewer as a fallback, with a last page at least half full (checked at build, stage and submit) | code (`build_resume`, `stage_upload`, `submit_check`) |
 | Every required field was answered from your profile, with nothing guessed | the skill |
@@ -219,6 +232,23 @@ One kind of checkbox is never ticked for you: a statement that the answers are y
 
 Applying is the only step that uses a browser. job-pilot uses [pilotfish](https://www.npmjs.com/package/@gaiventures/pilotfish-mcp) because it can only upload files from one folder, `upload/`. Before each application, job-pilot empties that folder and puts in just that job's fact-checked PDF. So sending the wrong file, or any other file, is impossible by design rather than a rule the assistant has to remember.
 
+## Benchmark
+
+```
+/job-pilot:job-search benchmark <job_id> <job_id> <job_id>
+```
+
+Fills the same application once with pilotfish and once with Claude in Chrome, and compares tokens, browser calls and time. It stops before submit every time.
+
+1. Prepare at least 3 jobs, across Greenhouse, Lever and Ashby.
+2. Allow both browsers' tools, since waiting for a permission prompt counts as time.
+3. Run the command. It does one form in one browser. Close the form, type `/clear`, and run the same command again until it says it is done.
+
+The report is saved in `benchmarks/`. It names job boards, not companies, so you can share it.
+
+- **A benchmarked job is never auto-submitted**, not even later. You can still submit it yourself. The code enforces this.
+- **Claude in Chrome is used only here.** It can upload any file it can read, so in this mode the right file is a rule Claude follows, not a limit in code.
+
 ## Known limitations
 
 - **Windows:** untested natively. Use WSL.
@@ -234,6 +264,7 @@ Applying is the only step that uses a browser. job-pilot uses [pilotfish](https:
 - **Filters are AND, not OR:** a job must pass both the title filter and the location filter. You can't yet say "entry-level roles anywhere, plus any role near me"; run `find` twice with different `targets.yaml` settings instead.
 - **Mid-level roles without "senior" in the title:** many large boards don't put seniority in their titles, so `find` can return hundreds of jobs that triage then skips for years of experience. Triage drops the clear mismatches quickly, but narrow `title_include` or the companies if it still takes too long.
 - **Dashboard links:** only Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Workday postings can be added. For a company's own careers page, Claude looks for one of those behind it. EU-hosted Lever and Greenhouse boards and LinkedIn aren't supported. Lever, Ashby and Workday don't state the company's name, so you may be asked for it.
+- **Days to reply** are counted to the day you recorded the reply, not the day it arrived.
 - **Rate limits:** large Workday sites sometimes refuse requests (HTTP 429). That company is skipped for the run; try again later.
 
 ## For developers
@@ -242,10 +273,11 @@ Applying is the only step that uses a browser. job-pilot uses [pilotfish](https:
 - `server/`: a Python MCP server (uv project, package `job_pilot`). Its tools:
   - `doctor`, `init_workspace`
   - `fetch_jobs`, `add_job`
-  - `tracker_list`, `tracker_set`, `tracker_summary`
+  - `tracker_list`, `tracker_set`, `tracker_summary`, `outcomes_summary`
   - `extract_resume_text`, `build_resume`
   - `stage_upload`, `submit_check`, `submit_next`, `submit_log`
   - `open_dashboard`, `queue_next`, `queue_update`
+  - `benchmark_report`
 - `hooks/`: tells the dashboard when Claude Code is waiting for your permission. It only observes.
 - `.mcp.json`: starts the job-pilot server and pilotfish, both pointed at the same `upload/` folder.
 
