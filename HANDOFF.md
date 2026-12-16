@@ -5,8 +5,8 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 ## State
 
 - `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.4.0. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.4.0. No earlier version was tagged. There is no git tag or GitHub release yet.
-- 366 server tests pass locally (`cd server && uv run pytest`), with tectonic, so no test is skipped. 0.4.0 has not been pushed yet, so CI (Python 3.10 and 3.13) has not run on it.
-- Everything new in 0.4.0 is covered by unit tests only. Nobody has run it in Claude Code or looked at it in a browser yet (see Known gaps).
+- 366 server tests pass locally (`cd server && uv run pytest`), with tectonic, so no test is skipped. 0.4.0 is pushed, and CI passes on Python 3.10 and 3.13.
+- Of what is new in 0.4.0, the benchmark has run live in Claude Code (one Greenhouse and one Lever form), and "What's working" was looked at in a browser with made-up data, dark theme only. The rest is covered by unit tests only (see Known gaps).
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
 - Workflow: commit on `main` by topic, run the tests and the scan, push directly. No pull requests.
@@ -143,8 +143,8 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
   3. The banner clears after a denial. If the turn just stops, it may stay until the user's next message. Fallback: a `Notification` hook with the `permission_prompt` matcher.
   4. Parking and `not_sent`.
   5. A whole Apply to the best run, through to the last job.
-- **0.4.0 is untested live.** To check by hand:
-  1. "What's working" and the Resume column on the Applications page: light, dark and phone width.
+- **0.4.0 is mostly untested live.** To check by hand:
+  1. The Applications page: "What's working" in light and at phone width (dark is checked), and the Resume column in all three.
   2. `replied` from the page, and **Open resume** after a real submission.
   3. `status` with waiting and silent jobs, and the reply check with an email connector.
   4. Triage's "Past outcomes" section, also with subagents.
@@ -177,7 +177,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 
 ## Next steps, in order
 
-1. **Test 0.4.0 by hand** (the list under Known gaps), then push and check CI.
+1. **Test 0.4.0 by hand** (the list under Known gaps).
 2. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its tables.
 3. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
 4. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
