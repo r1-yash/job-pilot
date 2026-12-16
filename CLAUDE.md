@@ -11,7 +11,7 @@ A Claude Code plugin. Its parts:
 - `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and the pilotfish browser. Both are pointed at `${user_config.job_pilot_home}/upload`.
 - `THIRD_PARTY_NOTICES.md`: the license of BoardUI, whose look the dashboard adapts. Keep it while that styling is used.
-- `docs/dashboard.png`: the picture in the README. Retake it when the page's look changes, with made-up jobs only, never from a real data folder.
+- `docs/*.png`: the pictures in the README (dashboard, jobs, rating, applications, usage). Retake them when the page's look changes, with made-up jobs only, never from a real data folder.
 
 User data never lives in this repo. It is kept in the folder the user picks as `job_pilot_home` (default `~/job-pilot`).
 
@@ -88,7 +88,7 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
 - **The hook** only observes: no output, always exit 0, and never the tool's input.
 - **`usage.py`** stores counts and times only, never chat text. The plugin's pilotfish tools start with `mcp__plugin_job-pilot_pilotfish__`. Raise `VERSION` when the counting changes.
 - **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
-- **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help. Keep README setup to a few short steps. Don't put run statistics in the README.
+- **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help. Keep README setup to a few short steps. Don't put run statistics in the README, except the browser benchmark in "pilotfish vs Claude in Chrome". Keep its limits (how many forms, date, model, how cost is estimated) and the rows where pilotfish does worse, and never name the companies.
 - **Commits:** small and staged by topic, messages in the imperative mood. Push straight to `main` (no pull requests), then check that CI passes on both Python versions. Installed copies update only when the version changes: `plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__` must match.
 
 ## Testing the plugin locally

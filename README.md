@@ -17,6 +17,13 @@ A Claude Code plugin that runs your job search for you, and never makes anything
 | **Prepare** | Makes a resume PDF for the job from your master resume, at the length you chose (1 to 3 pages): it keeps every job and picks the bullets and projects that fit this role best. Then it fact-checks it. |
 | **Apply** | Fills the application form in a browser and attaches that job's PDF. It stops before submit unless you have turned auto-submit on. |
 
+**New in 0.4:**
+
+- **[What's working](#whats-working):** see which roles, job boards, fit scores and resumes get replies. Triage uses it to put better jobs first.
+- **The exact resume you sent** is kept with each application, and opens from the dashboard.
+- **Replies:** a new "Replied" outcome. Claude can also look for replies in your email, if you turn that on.
+- **[Benchmark](#benchmark):** compare two browsers on your own applications. See [our result](#pilotfish-vs-claude-in-chrome).
+
 ## Setup
 
 **1. Install three tools.**
@@ -87,6 +94,16 @@ A page on your own computer opens in your browser. Press a button, paste a job l
 | **Profile** | Fill in facts that forms ask for and your profile lacks |
 | **Usage** | See roughly how many tokens each job and each day used |
 
+**Jobs**, in the light theme. The page follows your system's setting.
+
+![The Jobs page: a searchable list of jobs with a rating, a fit score, progress and an Apply button for each](docs/jobs.png)
+
+**Why a job got its rating.** Click a job to see what matches, what is missing, its form answers and its posting.
+
+![A job's rating: the reasons, the must-haves with a tick or a cross and the evidence for each, and the risks](docs/rating.png)
+
+Good to know:
+
 - **Queueing a job doesn't submit it.** The [auto-submit](#auto-submit) checks still decide. With auto-submit off, the filled form waits in the browser window. Submit it, then choose **I submitted it**. The browser has one tab, so other jobs are prepared meanwhile and filled in after that.
 - **One command for everything.** From your terminal, `claude "/job-pilot:job-search dashboard"` starts Claude Code and opens the page.
 - **It needs an open session.** The page stops when Claude Code closes. Your data and the queue are kept. Run the command again to reopen it. An old tab won't work, because each session has its own link.
@@ -99,12 +116,18 @@ A page on your own computer opens in your browser. Press a button, paste a job l
 
 job-pilot compares the replies you record by role, job board, fit score and resume.
 
+![The Applications page: a grid of applications per day, and reply rates by role, job board, fit score and master resume](docs/applications.png)
+
+*Made-up numbers, like all the pictures here.*
+
 - **Reply rates** leave out applications still waiting. A group with fewer than 5 settled ones is greyed out, because it is too few to judge.
 - **Silent** means no answer for 30 days (`no_response_days` in `facts.yaml`). It is only shown, never recorded as an outcome.
 - **Triage uses it a little.** It may move a fit score by up to 5 points, to put better jobs first. It never changes a job's rating, so it can't make a job eligible for auto-submit.
 - **Resumes** appear as short codes: one for the PDF you sent, and one for the master it came from. Compare masters, since almost every tailored PDF is different.
 
 ### Token counts
+
+![The Usage page: a bar chart of new tokens per day, and a table of tokens per job](docs/usage.png)
 
 They come from the session logs Claude Code keeps on your computer (`~/.claude/projects`). job-pilot looks through them for its own work and saves only dates, model names, job IDs and totals. They are approximate: if one message asks for job-pilot work and something else, all of it counts, and some setup replies are missed. "Re-read" is earlier chat that Claude goes over again, so it stays lower if the dashboard has its own session.
 
@@ -228,9 +251,32 @@ Every submission is written to `submissions.log` exactly once.
 
 One kind of checkbox is never ticked for you: a statement that the answers are your own work, or that no AI was used, when Claude wrote any answer on that form. That would be a false statement in your name. Read the answers, then tick it yourself.
 
-## Why pilotfish for the browser
+## pilotfish vs Claude in Chrome
 
-Applying is the only step that uses a browser. job-pilot uses [pilotfish](https://www.npmjs.com/package/@gaiventures/pilotfish-mcp) because it can only upload files from one folder, `upload/`. Before each application, job-pilot empties that folder and puts in just that job's fact-checked PDF. So sending the wrong file, or any other file, is impossible by design rather than a rule the assistant has to remember.
+Applying is the only step that uses a browser. job-pilot uses [pilotfish](https://www.npmjs.com/package/@gaiventures/pilotfish-mcp), for two reasons.
+
+**It is safer with your files.** pilotfish can only upload from one folder, `upload/`. Before each application, job-pilot empties that folder and puts in just that job's fact-checked PDF. So sending the wrong file, or any other file, is impossible by design rather than a rule the assistant has to remember. Claude in Chrome can upload any file it can read.
+
+**It was faster and cheaper in our benchmark.** Both browsers filled the same two prepared applications completely, one on Greenhouse and one on Lever. pilotfish finished sooner and cost less on both.
+
+| Both forms together | pilotfish | Claude in Chrome | pilotfish compared |
+|---|---|---|---|
+| Total time | **2m 22s** | 3m 35s | 34% less |
+| Time spent in the browser | **37s** | 1m 42s | 64% less |
+| Estimated cost | **$1.30** | $1.47 | 12% less |
+| Output tokens | **9,399** | 13,285 | 29% less |
+| Cache write tokens | **123,587** | 156,248 | 21% less |
+| Cache read tokens | 2,375,976 | **2,015,235** | 18% more |
+| Browser calls | 30 | **17** | 76% more |
+
+| Each form | pilotfish | Claude in Chrome | pilotfish compared |
+|---|---|---|---|
+| Greenhouse | **1m 26s, $0.72** | 2m 03s, $0.75 | 30% less time, 4% less cost |
+| Lever | **57s, $0.58** | 1m 32s, $0.71 | 39% less time, 19% less cost |
+
+pilotfish makes more calls, but each one is much quicker. It also re-reads more of the earlier chat, so it uses more tokens in total. Those are the cheapest kind, and it saves more on the expensive ones: output and cache writes.
+
+**How far to trust this.** It is two forms, filled once in each browser on 16 December 2026, so it shows a tendency and not a proof. The speed gap is large. The cost gap is small, and on Greenhouse nearly nothing. Both browsers ran with Claude Opus 5.5, and nothing was submitted. Token counts are approximate. Cost is our estimate from that model's API list prices per million tokens: $4 input, $20 output, $0.20 cache read, and $5 or $8 cache write (kept for 5 minutes or 1 hour). On a Claude subscription you don't pay per token. To check it on your own jobs, run the [benchmark](#benchmark).
 
 ## Benchmark
 

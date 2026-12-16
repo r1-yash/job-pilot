@@ -93,7 +93,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
-- README: CI badge, status, a five-step setup, commands, the dashboard (with token counts and fewer interruptions), data layout, guardrails, how memory works, auto-submit (with consent and code settings), why pilotfish, known limitations, developer notes. By the author's choice it holds no run statistics.
+- README: CI badge, status, a five-step setup, commands, the dashboard (with token counts and fewer interruptions), data layout, guardrails, how memory works, auto-submit (with consent and code settings), pilotfish vs Claude in Chrome, known limitations, developer notes. By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
 
 ## First live run (2026-12-14)
 
@@ -148,7 +148,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
   2. `replied` from the page, and **Open resume** after a real submission.
   3. `status` with waiting and silent jobs, and the reply check with an email connector.
   4. Triage's "Past outcomes" section, also with subagents.
-  5. A benchmark on 3 prepared jobs. The Chrome extension's tool names and its upload tool were not checked against a live session.
+  5. A benchmark with an Ashby form. Greenhouse and Lever forms were filled completely by both browsers on 2026-12-16.
 - **Days to reply** run to the day the user recorded the reply.
 - **Years required** are read from the posting by a simple pattern, which takes the first requirement it finds.
 - **Other documents** (a transcript, a cover letter file) can't be attached: `stage_upload` and `submit_check` allow only the resume. Such jobs end as failed.
@@ -178,11 +178,11 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 ## Next steps, in order
 
 1. **Test 0.4.0 by hand** (the list under Known gaps), then push and check CI.
-2. **Retake `docs/dashboard.png`** with made-up jobs, so it shows 0.4.0. The Applications page with "What's working" would make a good second picture.
+2. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its tables.
 3. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
 4. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
 5. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
-6. **README demo:** the dashboard picture is in (`docs/dashboard.png`, made-up jobs). Still useful: a short GIF, or pictures of triage output, a tailored PDF and a filled form.
+6. **README demo:** pictures of the dashboard's home, Jobs, rating, Applications and Usage pages are in (`docs/`, made-up jobs). Still useful: a short GIF, or pictures of a tailored PDF and a filled form.
 7. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
 8. **Tag the release** and publish a GitHub release with short notes.
 
