@@ -8,16 +8,17 @@
 :root {
   color-scheme: light dark;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 36px;
-  --t-xs: 0.78rem; --t-sm: 0.875rem; --t-md: 0.9375rem; --t-lg: 1.125rem; --t-xl: 1.5rem;
+  --t-xs: 0.78rem; --t-sm: 0.875rem; --t-md: 0.9375rem; --t-lg: 1.125rem; --t-xl: 1.5rem; --t-2xl: 2.25rem;
   /* Colors, radii and shadows adapted from BoardUI (MIT, see THIRD_PARTY_NOTICES.md). */
   --bg: light-dark(#ffffff, #121212); --card: light-dark(#ffffff, #1b1b1b); --panel: light-dark(#f7f7f7, #171717);
   --sunk: light-dark(#f7f7f7, #262626); --line: light-dark(#ebebeb, #2e2e2e); --edge: light-dark(#d4d4d4, #404040);
   --ink: light-dark(#0a0a0a, #fafafa); --ink2: light-dark(#404040, #d4d4d4); --dim: light-dark(#6b6b6b, #a1a1a1);
-  --go: light-dark(#155dfc, #5aa5ff); --go-top: #2b7fff; --go-end: #155dfc; --go-ink: #ffffff; --go-soft: light-dark(#dbeafe, #16244f);
-  --you: light-dark(#894b00, #f0b100); --you-soft: light-dark(#fffbe6, #221b0b); --you-line: light-dark(#ffe58a, #574312); --bad: light-dark(#c10007, #ff6467);
+  --go: light-dark(#155dfc, #5aa5ff); --go-fill: #155dfc; --go-over: #0f4fe0; --go-mark: light-dark(#155dfc, #4b8dff); --go-ink: #ffffff; --go-soft: light-dark(#dbeafe, #16244f);
+  --you: light-dark(#894b00, #f0b100); --you-soft: light-dark(#fffdf4, #1e1a10); --you-line: light-dark(#f0dca0, #4a3c18); --bad: light-dark(#c10007, #ff6467);
   --lime: light-dark(#d8f999, #23350a); --lime-ink: light-dark(#3c6300, #9ae600); --yellow: light-dark(#fff085, #3a2407); --yellow-ink: light-dark(#733e0a, #f0b100);
   --rose: light-dark(#ffccd3, #3d0c1a); --rose-ink: light-dark(#a50036, #ff8da1); --cyan: light-dark(#a2f4fd, #0a2c38); --cyan-ink: light-dark(#005f78, #00d3f2); --purple: light-dark(#f3e8ff, #371a5c); --purple-ink: light-dark(#8200db, #dab2ff);
-  --a0: light-dark(#ebebeb, #262626); --a1: light-dark(#ddd6ff, #3b2a6b); --a2: light-dark(#a684ff, #6a45c9); --a3: light-dark(#8e51ff, #8e51ff); --a4: light-dark(#5d0ec0, #c4b4ff);
+  --a0: light-dark(#ebebeb, #262626); --a1: light-dark(#c3d8ff, #1c3263); --a2: light-dark(#7fabff, #2a55b0); --a3: light-dark(#3a78fb, #4b8dff); --a4: light-dark(#0f3fae, #b3d0ff);
+  --chip: light-dark(#ebebeb, #262626); --on: light-dark(#ffffff, #2a2a2a); --press: light-dark(#ffffff, #404040); --rim: light-dark(#ffffff, #27272a);
   --shade: rgb(0 0 0 / 0.35); --lift: 0 1px 1px rgb(0 0 0 / 0.05); --float: 0 1px 12px rgb(0 0 0 / 0.06), 0 0 1px rgb(0 0 0 / 0.32);
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --r: 16px; --r-in: 10px;
@@ -43,14 +44,14 @@ button { cursor: pointer; }
 
 /* controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 var(--s3); box-shadow: var(--lift); border: 1px solid var(--line); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); font-weight: 550; white-space: nowrap; transition: background-color 120ms, border-color 120ms; }
-.btn.go { background: linear-gradient(var(--go-top), var(--go-end)); border-color: var(--go-end); color: var(--go-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25); }
+.btn.go { background: var(--go-fill); border-color: var(--go-fill); color: var(--go-ink); }
 .btn.plain { border-color: transparent; background: none; box-shadow: none; padding: 0 var(--s2); color: var(--dim); font-weight: 500; }
-.btn:disabled { opacity: 0.5; cursor: default; }
+.btn:active:not(:disabled) { transform: translateY(1px); } .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { border-color: var(--edge); background: var(--sunk); }
-  .btn.go:hover:not(:disabled) { background: linear-gradient(var(--go-top), var(--go-top)); border-color: var(--go-top); }
+  .btn.go:hover:not(:disabled) { background: var(--go-over); border-color: var(--go-over); }
   .btn.plain:hover { border-color: transparent; color: var(--ink); }
-  .nav button:not([aria-current]):hover { background: light-dark(#ebebeb, #262626); } .pipe button:hover, .jobs tbody tr:hover { background: var(--sunk); }
+  .nav button:not([aria-current]):hover { background: var(--chip); } .pipe button:hover, .jobs tbody tr:hover { background: var(--sunk); }
   .open:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
 }
 .field { width: 100%; min-width: 0; min-height: 36px; padding: 0 var(--s3); border: 1px solid var(--edge); border-radius: var(--r-in); background: var(--card); font-size: var(--t-sm); }
@@ -62,13 +63,13 @@ label { display: block; margin-bottom: var(--s1); font-size: var(--t-sm); font-w
 
 /* shell */
 .app { display: grid; grid-template-columns: 284px minmax(0, 1fr); max-width: 1480px; margin-inline: auto; min-height: 100dvh; }
-.side { position: sticky; top: var(--s3); height: calc(100dvh - 2 * var(--s3)); margin: var(--s3) 0 var(--s3) var(--s3); display: flex; flex-direction: column; gap: var(--s4); padding: var(--s3); border: 1px solid light-dark(#ffffff, #27272a); border-radius: 24px; background: var(--panel); box-shadow: var(--float); overflow-y: auto; }
-.brand { display: flex; align-items: center; gap: var(--s2); padding: var(--s2); font-weight: 600; } .brand span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(var(--go-top), var(--go-end)); color: var(--go-ink); }
+.side { position: sticky; top: var(--s3); height: calc(100dvh - 2 * var(--s3)); margin: var(--s3) 0 var(--s3) var(--s3); display: flex; flex-direction: column; gap: var(--s4); padding: var(--s3); border: 1px solid var(--rim); border-radius: 24px; background: var(--panel); box-shadow: var(--float); overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: var(--s2); padding: var(--s2); font-weight: 600; } .brand span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--go-fill); color: var(--go-ink); }
 svg.i { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .btn svg.i { width: 18px; height: 18px; }
 .nav { display: grid; gap: 2px; }
 .nav button { display: flex; align-items: center; gap: var(--s2); min-height: 38px; padding: 0 var(--s2); border: 0; border-radius: var(--r-in); background: none; font-size: var(--t-sm); font-weight: 500; color: var(--dim); text-align: left; }
-.nav button[aria-current] { background: linear-gradient(var(--go-top), var(--go-end)); color: var(--go-ink); box-shadow: 0 0 0 1px var(--go-top), inset 0 1px 0 rgb(255 255 255 / 0.25); }
-.nav .num { margin-left: auto; padding: 1px 5px; border-radius: 5px; background: light-dark(#ebebeb, #262626); font-size: var(--t-xs); font-weight: 600; } .nav .num.hot { background: var(--yellow); color: var(--yellow-ink); } .nav [aria-current] .num:not(.hot) { background: rgb(255 255 255 / 0.22); color: inherit; }
+.nav button[aria-current] { background: var(--on); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--lift); } .nav button[aria-current] svg { color: var(--go); }
+.nav .num { margin-left: auto; padding: 1px 5px; border-radius: 5px; background: var(--chip); font-size: var(--t-xs); font-weight: 600; } .nav .num.hot { background: var(--yellow); color: var(--yellow-ink); }
 .facts { margin-top: auto; padding: var(--s3); font-size: var(--t-sm); display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--lift); }
 .facts div { display: flex; justify-content: space-between; gap: var(--s2); color: var(--dim); } .facts b { font-weight: 550; color: var(--ink2); } .facts b { padding: 0 6px; border-radius: 6px; background: var(--sunk); } .facts b.on { background: var(--lime); color: var(--lime-ink); }
 .facts p { color: var(--ink2); font-weight: 550; margin-bottom: var(--s1); }
@@ -96,7 +97,7 @@ svg.i { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor;
 .msg { margin-top: var(--s3); white-space: pre-line; overflow-wrap: anywhere; }
 .card form, .card .row { margin-top: var(--s3); }
 .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: var(--s4); font-size: var(--t-xs); color: var(--dim); }
-.steps li { padding-top: 6px; border-top: 4px solid var(--edge); } .steps .done { border-top-color: var(--go-top); color: var(--ink2); } .steps .now { border-top-color: var(--go-top); color: var(--go); font-weight: 650; animation: pulse 1.6s ease-in-out infinite alternate; }
+.steps li { padding-top: 6px; border-top: 4px solid var(--edge); } .steps .done { border-top-color: var(--go-mark); color: var(--ink2); } .steps .now { border-top-color: var(--go-mark); color: var(--go); font-weight: 650; animation: pulse 1.6s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: 0.55; } }
 details summary { display: inline-flex; min-height: 28px; align-items: center; cursor: pointer; font-size: var(--t-sm); color: var(--ink2); text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; } .card details { margin-top: var(--s2); }
 .log li { display: grid; grid-template-columns: 3.4rem 1fr; gap: var(--s2); padding: 3px 0; font-size: var(--t-sm); color: var(--ink2); overflow-wrap: anywhere; } .log time { color: var(--dim); }
@@ -104,7 +105,29 @@ details summary { display: inline-flex; min-height: 28px; align-items: center; c
 .list > li { display: flex; align-items: center; gap: var(--s3); padding: 10px var(--s2) 10px var(--s4); } .list > li + li { border-top: 1px solid var(--line); }
 .list .grow { flex: 1; min-width: 0; } .list .grow > *, .list .grow h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list .grow p { font-size: var(--t-sm); color: var(--dim); }
 .list .grow p.wrap { white-space: pre-line; }
-#first .lead { margin: 0 0 var(--s5); } .card.welcome { margin-bottom: var(--s5); } .welcome { max-width: 40rem; padding: var(--s5); } .welcome form { display: grid; gap: var(--s4); margin: var(--s5) 0 var(--s4); } .welcome input[type="file"] { padding: 6px var(--s3); height: auto; } .welcome form .row { margin: 0; }
+
+/* first visit: the welcome form and the setup conversation. The sidebar waits until there is something in it. */
+.app:has(> .main .start) { display: block; max-width: none; } .app:has(> .main .start) > .side { display: none; } .main:has(.start) { padding: 0; } .main:has(.start) > .notice { margin: var(--s3) var(--s3) 0; } .start .face.task { display: none; }
+.start { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); min-height: 100dvh; max-width: 1480px; margin-inline: auto; padding: var(--s3); column-gap: var(--s3); }
+.startbar { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s2) 0 var(--s5); } .startbar .brand { padding: 0; margin-right: auto; } .startbar .quiet { font-size: var(--t-sm); }
+.talk { display: flex; flex-direction: column; justify-content: safe center; width: 100%; max-width: 33rem; margin-inline: auto; padding: var(--s5) var(--s4) var(--s6); }
+.talk h1 { margin: 0; font-size: var(--t-2xl); line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; } .talk .lead { margin-top: var(--s3); max-width: 46ch; font-size: 1rem; color: var(--dim); text-wrap: pretty; }
+.talk form.join { display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem; gap: 20px var(--s3); margin-top: 28px; } .join > * { grid-column: 1 / -1; min-width: 0; } .join > .places { grid-column: 1; } .join > .years { grid-column: 2; }
+.talk .field { min-height: 44px; font-size: 1rem; } .talk .btn { min-height: 40px; padding-inline: var(--s4); } .join .btn { min-height: 48px; font-size: 1rem; }
+.drop { position: relative; display: flex; align-items: center; gap: var(--s4); min-height: 104px; padding: var(--s4) 20px; border: 1px dashed var(--edge); border-radius: var(--r); background: var(--panel); transition: background-color 120ms, border-color 120ms; }
+.drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .drop:focus-within:has(:focus-visible) { outline: 2px solid var(--go); outline-offset: 2px; }
+.drop svg.i { width: 28px; height: 28px; stroke-width: 1.3; color: var(--dim); } .drop > div { min-width: 0; } .drop b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .drop span { font-size: var(--t-sm); color: var(--dim); }
+.drop.over { border-color: var(--go); background: var(--go-soft); } .drop.has { border-style: solid; background: var(--card); } .drop.has svg.i { color: var(--go); } .drop.bad { border-color: var(--bad); }
+@media (hover: hover) { .drop:hover { border-color: var(--dim); } }
+.talk .safe { margin-top: var(--s4); font-size: var(--t-sm); color: var(--dim); }
+.talk .group > h2 { display: none; } .talk .needs ul { grid-template-columns: minmax(0, 1fr); } .talk #feed:not(:empty) { margin-top: var(--s5); } .start.welcome #feed:not(:empty) { order: -1; margin: 0 0 var(--s5); }
+.talk .card.you { border-color: var(--line); background: var(--card); padding: 20px; } .talk .card > :first-child { margin-top: 0; }
+.said { overflow-wrap: anywhere; } .said p + p { margin-top: 2px; } .said .gap { height: var(--s3); } .said .head { font-weight: 600; } .said .pair { display: grid; grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); gap: var(--s3); } .said .pair > :first-child { color: var(--dim); } .said .dot { padding-left: 1em; text-indent: -1em; color: var(--ink2); }
+.scroll { max-height: 46dvh; overflow-y: auto; }
+.talk .foot { justify-content: space-between; margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); } .talk .foot .btn { padding: 0; min-height: 28px; } .talk .foot details { margin: 0; } .talk .foot:has(details[open]) { display: block; }
+.scene { grid-column: 2; grid-row: 1 / -1; display: flex; flex-direction: column; justify-content: center; gap: var(--s5); padding: var(--s6); border-radius: 24px; background: var(--panel); }
+.tray { display: block; width: 100%; max-width: 560px; max-height: 58dvh; margin-inline: auto; overflow: visible; } .tray path { fill: var(--panel); stroke: var(--edge); stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke 200ms; } .tray .nf { fill: none; } .tray .fo { stroke: none; } .tray .sil { stroke: var(--dim); } .tray .on path { stroke: var(--go); fill: var(--card); } .tray .on .nf { fill: none; } .tray .up path { stroke: var(--ink); } .tray .up.on path { stroke: var(--go); }
+.path { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); width: 100%; max-width: 560px; margin-inline: auto; font-size: var(--t-sm); color: var(--dim); } .path li { padding-top: var(--s3); border-top: 2px solid var(--line); } .path b { display: block; font-weight: 550; } .path .done { border-color: var(--go-mark); } .path .now { border-color: var(--ink); } .path .now b, .path .done b { color: var(--ink); }
 .empty { padding: var(--s6) var(--s5); border: 1px dashed var(--edge); border-radius: var(--r); color: var(--ink2); } .empty p { margin-top: var(--s1); max-width: 52ch; color: var(--dim); } .empty .btn { margin-top: var(--s3); }
 .pipe { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); padding: var(--s2); }
 .pipe button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: var(--s2) var(--s3); border: 0; border-radius: var(--r-in); background: none; color: var(--ink2); } .pipe b { font-size: var(--t-lg); font-weight: 650; color: var(--ink); }
@@ -122,7 +145,7 @@ details.add { margin-top: var(--s4); } .year { overflow-x: auto; scrollbar-width
 .key { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: var(--s2); font-size: var(--t-xs); color: var(--dim); } .key i { width: 11px; height: 11px; border-radius: 3px; background: var(--a0); }
 
 /* shown at once over anything with data-tip: the browser's own title text waits a second */
-.tip { position: fixed; z-index: 10; top: 0; left: 0; padding: 5px 9px; border-radius: 8px; background: light-dark(#0a0a0a, #fafafa); color: light-dark(#fafafa, #0a0a0a); font-size: var(--t-xs); font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: var(--float); }
+.tip { position: fixed; z-index: 10; top: 0; left: 0; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: var(--t-xs); font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: var(--float); }
 [data-tip]:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
 
 /* tags */
@@ -131,11 +154,11 @@ details.add { margin-top: var(--s4); } .year { overflow-x: auto; scrollbar-width
 /* jobs */
 .bar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s4); } .bar .find { flex: 1 1 15rem; }
 .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunk); }
-.seg button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 7px; background: none; font-size: var(--t-sm); font-weight: 500; color: var(--ink2); } .seg button[aria-pressed="true"] { background: light-dark(#ffffff, #404040); color: var(--ink); font-weight: 600; box-shadow: var(--lift); } .seg .num { margin-left: 5px; color: var(--dim); font-weight: 400; }
+.seg button { min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: 7px; background: none; font-size: var(--t-sm); font-weight: 500; color: var(--ink2); } .seg button[aria-pressed="true"] { background: var(--press); color: var(--ink); font-weight: 600; box-shadow: var(--lift); } .seg .num { margin-left: 5px; color: var(--dim); font-weight: 400; }
 .sheetcard { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow: clip; } .sheetcard .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); } .top p { font-size: var(--t-sm); color: var(--dim); } .top p b { display: block; font-size: var(--t-md); font-weight: 600; color: var(--ink); }
 .search { flex: 0 1 280px; border-color: transparent; border-radius: 99px; background: var(--sunk); padding-inline: var(--s4); } .sheetcard .seg { margin: 0 var(--s4) var(--s3); width: fit-content; max-width: calc(100% - 2 * var(--s4)); }
 .jobs table { table-layout: fixed; } .jobs th { padding: 10px var(--s3); background: var(--sunk); border-block: 1px solid var(--line); } .jobs td { padding: 10px var(--s3); } .jobs tbody tr:first-child td { border-top: 0; } .jobs th:first-child, .jobs td:first-child { width: 48px; padding-left: var(--s4); } .jobs .c-tag { width: 132px; } .jobs .c-fit { width: 76px; } .jobs .c-do { width: 128px; text-align: right; } .jobs th:last-child, .jobs td:last-child { padding-right: var(--s4); } .jobs th button { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; } .jobs th[aria-sort] button { color: var(--ink); } .jobs .who { align-items: center; }
-input[type="checkbox"] { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--go-end); }
+input[type="checkbox"] { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--go-fill); }
 .pages { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); } .pages .btn[aria-current] { border-color: var(--edge); color: var(--ink); } .sheetcard .empty { border: 0; }
 .open { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; min-width: 0; } .open p { font-size: var(--t-sm); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .open p.why { color: var(--ink2); }
 .fit { display: inline-grid; place-items: center; min-width: 40px; height: 28px; border-radius: 7px; background: var(--sunk); font-weight: 650; font-variant-numeric: tabular-nums; } .fit.good { background: var(--lime); color: var(--lime-ink); } .fit.none { background: none; color: var(--dim); font-weight: 400; }
@@ -144,7 +167,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; vertical-align: m
 .more { margin-top: var(--s4); }
 
 /* one job */
-dialog { width: min(620px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--card); color: var(--ink); } dialog::backdrop { background: var(--shade); }
+dialog { width: min(620px, 100%); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--card); color: var(--ink); } dialog::backdrop { background: var(--shade); }
 .sheet { padding: var(--s5); } .sheet > .row { margin: var(--s4) 0; } .sheet .x { margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) 0 0; }
 .doc { margin-top: var(--s4); font-size: var(--t-sm); line-height: 1.6; overflow-wrap: anywhere; } .doc h4 { margin: var(--s4) 0 var(--s1); font-size: var(--t-md); } .doc p { margin: var(--s1) 0; } .doc li { list-style: none; padding-left: 1.4em; text-indent: -1.4em; margin: 3px 0; }
 
@@ -162,6 +185,10 @@ table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); } th { p
   .jobs .face, .jobs .c-tag { display: none; } .jobs .c-do { width: 104px; } .jobs .c-fit { width: 62px; } .activity { grid-template-columns: minmax(0, 1fr); } .pages .n { display: none; }
   .outside, .answers form { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 }
+@media (max-width: 60rem) {
+  .start { display: flex; flex-direction: column; } .startbar { padding: 0 var(--s1); } .talk { padding: var(--s5) var(--s1); } .talk h1 { font-size: 1.875rem; } .scene { padding: var(--s5) var(--s4); } .tray { max-height: 300px; }
+}
+@media (max-width: 30rem) { .talk form.join { grid-template-columns: minmax(0, 1fr); } .join > .places, .join > .years { grid-column: 1; } .startbar .quiet { display: none; } .path { gap: var(--s2); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -231,7 +258,7 @@ function remember() { const p = new URLSearchParams(); for (const [k, v] of Obje
 function go(at, more = {}) { Object.assign(view, { at }, more); page = 0; remember(); render(true); scrollTo(0, 0); }
 
 // Line icons, 24 by 24.
-const ICON = { home: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z", jobs: "M4 8h16v11H4zM9 8V5h6v3M4 13h16", applications: "M21 3L10 14M21 3l-7 18-4-7-7-4z", profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5", usage: "M5 20v-7M12 20V5M19 20v-10", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5", star: "M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z", bolt: "M13 3L5 14h6l-1 7 8-11h-6z" };
+const ICON = { home: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z", jobs: "M4 8h16v11H4zM9 8V5h6v3M4 13h16", applications: "M21 3L10 14M21 3l-7 18-4-7-7-4z", profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4-5 8-5s7 1 8 5", usage: "M5 20v-7M12 20V5M19 20v-10", search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5", star: "M12 4l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.6-.8z", bolt: "M13 3L5 14h6l-1 7 8-11h-6z", file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" };
 function icon(name) { const NS = "http://www.w3.org/2000/svg", v = document.createElementNS(NS, "svg"), d = document.createElementNS(NS, "path"); v.setAttribute("viewBox", "0 0 24 24"); v.setAttribute("class", "i"); v.setAttribute("aria-hidden", "true"); d.setAttribute("d", ICON[name]); v.append(d); return v; }
 
 let S = null;
@@ -334,24 +361,47 @@ function replyForm(e, label = "Reply to Claude") {
   return el("form", { novalidate: true, onsubmit: ev => { ev.preventDefault(); if (!i.value.trim()) return i.focus(); act(b, "reply", { id: e.id, text: i.value }, m => { help.textContent = m; }); } }, el("label", { htmlFor: id, class: "visually-hidden" }, label), el("div", { class: "ask" }, i, b), help);
 }
 const log = e => e.log.length > 1 && el("details", { "data-id": "log-" + e.id }, el("summary", {}, "What happened"), el("ul", { class: "log" }, e.log.map(l => el("li", {}, el("time", { class: "num" }, clock(l.at)), el("span", {}, l.text)))));
+// Claude's message as a readable sheet. Every line stays word for word, as text: only its look depends on its shape.
+function said_(text) {
+  const L = text.split("\n").map(l => l.trim());
+  return el("div", { class: "said scroll", tabIndex: 0, role: "group", "aria-label": "Message from Claude" }, L.map((l, i) => {
+    if (!l) return el("div", { class: "gap" });
+    const pair = l.match(/^([\p{L}][\p{L} ()/]{0,22}:)\s+(\S.*)$/u);
+    if (/^[-•*] /.test(l)) return el("p", { class: "dot" }, l);
+    if (pair) return el("p", { class: "pair" }, el("span", {}, pair[1]), el("span", {}, pair[2]));
+    const head = L[i + 1] && l.length < 40 && (i === 0 || !L[i - 1]) && !/[.,;!?]$/.test(l);
+    return el("p", { class: head ? "head" : "" }, l);
+  }));
+}
+function setupCard(e) {
+  const kinds = Object.fromEntries(S.questions.map(q => [q.key, q.kind])), asks = Object.entries(e.questions), first = says(e);
+  const b = (text, cls, path, body) => { const x = el("button", { type: "button", class: "btn " + cls, onclick: () => act(x, path, body) }, text); return x; };
+  const main = e.actions.filter(a => ACTION[a]).map((a, i) => { const [text, path, body] = ACTION[a](e); return b(text, i || e.choices.length ? "" : "go", path, { id: e.id, ...body }); });
+  return el("li", { class: "card you" }, first && el("p", { class: "msg" }, first), e.message && said_(e.message),
+    S.setup.draft && el("div", { class: "row" }, b("Open the draft resume", "", "draft", {})),
+    asks.map(([k, t]) => answerForm(k, t, kinds[k], e.id)),
+    (e.choices.length > 0 || main.length > 0) && el("div", { class: "row" }, e.choices.map((c, i) => b(c, i ? "" : "go", "reply", { id: e.id, text: c })), main),
+    e.actions.includes("reply") && !asks.length && replyForm(e, "What should change?"),
+    el("div", { class: "row foot" }, log(e), e.actions.includes("remove") && removeButton(e, "Start over")));
+}
 function needs(e) {
+  if (e.kind === "setup") return setupCard(e);
   const first = says(e), kinds = Object.fromEntries(S.questions.map(q => [q.key, q.kind]));
   const main = e.actions.filter(a => ACTION[a]).map((a, i) => { const [text, path, body] = ACTION[a](e), b = el("button", { type: "button", class: "btn" + (i ? "" : " go"), onclick: () => act(b, path, { id: e.id, ...body }) }, text); return b; });
   const choices = e.choices.map(c => { const b = el("button", { type: "button", class: "btn", onclick: () => act(b, "reply", { id: e.id, text: c }) }, c); return b; });
   return el("li", { class: "card you" }, who(e), first && el("p", { class: "msg" }, first), e.message && el("p", { class: "msg" }, e.message),
-    e.kind === "setup" && S.setup.draft && (() => { const b = el("button", { type: "button", class: "btn go", onclick: () => act(b, "draft", {}) }, "Open the draft resume"); return el("div", { class: "row" }, b); })(),
     Object.entries(e.questions).map(([k, t]) => answerForm(k, t, kinds[k], e.id)), choices.length > 0 && el("div", { class: "row" }, choices),
     e.actions.includes("reply") && !Object.keys(e.questions).length && replyForm(e), el("div", { class: "row" }, main, e.job_id && el("button", { type: "button", class: "btn", onclick: () => details(e.job_id) }, "Details"), e.actions.includes("remove") && removeButton(e)), log(e));
 }
 function needsYou() { const m = mine(); return m.length ? [el("section", { class: "group" }, el("h2", {}, "Needs you", el("span", { class: "num" }, m.length)), el("ul", {}, m.map(needs)))] : []; }
 function working(e) {
   const status = S.jobs.find(j => j.job_id === e.job_id)?.status, at = e.state === "submitting" ? 4 : REACHED[status] || 0;
-  return el("li", { class: "card" }, who(e), e.kind === "job" && el("ol", { class: "steps", "aria-label": "Progress" }, STEPS.map((s, i) => el("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, s))),
+  return el("li", { class: "card" }, e.kind !== "setup" && who(e), e.kind === "job" && el("ol", { class: "steps", "aria-label": "Progress" }, STEPS.map((s, i) => el("li", { class: i < at ? "done" : i === at ? "now" : "", "aria-current": i === at ? "step" : null }, s))),
     el("p", { class: "msg" }, S.permission ? "Needs permission: answer in the terminal." : e.message || TASK[e.kind]?.[1] || "Starting"), log(e));
 }
 function line(e) {
   const [t, sub] = names(e), bad = e.state === "failed", said = ["failed", "done", "parked"].includes(e.state) ? e.message : "";
-  return el("li", {}, face(e.kind === "job" ? sub : null), el("div", { class: "grow" }, e.job_id ? el("button", { type: "button", class: "open", onclick: () => details(e.job_id) }, el("h3", {}, t)) : el("h3", {}, t), el("p", { class: said ? "wrap" : "" }, [e.kind === "job" && sub, said].filter(Boolean).join(": ") || (bad ? "Could not be done" : "")),
+  return el("li", {}, face(e.kind === "job" ? sub : null), el("div", { class: "grow" }, e.job_id ? el("button", { type: "button", class: "open", onclick: () => details(e.job_id) }, el("h3", {}, t)) : el("h3", {}, t), el("p", { class: said ? "wrap" : "" }, [e.kind === "job" && sub, said].filter(Boolean).join(": ") || (bad ? "Could not be done" : e.kind === "setup" && e.state === "queued" ? "Waiting for Claude to start" : "")),
     e.kind === "ask" && e.state === "done" && el("details", { "data-id": "more-" + e.id }, el("summary", {}, "Reply"), replyForm(e))),
     e.actions.includes("retry") && (() => { const b = el("button", { type: "button", class: "btn", onclick: () => act(b, "retry", { id: e.id }) }, "Try again"); return b; })(), e.actions.includes("remove") && removeButton(e, ["queued", "parked"].includes(e.state) ? "Cancel" : "Clear"));
 }
@@ -377,7 +427,7 @@ function activity() {
   }
   const year = el("div", { class: "year" }, el("div", { class: "cells", role: "img", "aria-label": `${total} applications in the last year, at most ${top} in a day` }, cells));
   requestAnimationFrame(() => { year.scrollLeft = year.scrollWidth; });
-  return [el("section", { class: "card activity" }, el("div", {}, el("h2", {}, "Applications in the last year"), el("p", { class: "big num" }, fmt(total), week > 0 && el("span", { class: "tag purple" }, `+${week} this week`)), el("div", { class: "tiles num" }, el("div", {}, el("b", {}, fmt(top)), "Best day"), el("div", {}, el("b", {}, `${streak} day${streak === 1 ? "" : "s"}`), "Streak"))),
+  return [el("section", { class: "card activity" }, el("div", {}, el("h2", {}, "Applications in the last year"), el("p", { class: "big num" }, fmt(total), week > 0 && el("span", { class: "tag" }, `+${week} this week`)), el("div", { class: "tiles num" }, el("div", {}, el("b", {}, fmt(top)), "Best day"), el("div", {}, el("b", {}, `${streak} day${streak === 1 ? "" : "s"}`), "Streak"))),
     el("div", {}, year, el("p", { class: "key", "aria-hidden": "true" }, "Less", ["", "l1", "l2", "l3", "l4"].map(c => el("i", { class: c })), "More")))];
 }
 const rated = j => j.fit_score !== "" && +j.fit_score >= 65;
@@ -410,26 +460,125 @@ function command() {
 
 // ---------------------------------------------------------------- first visit
 const settingUp = () => S.queue.entries.some(e => e.kind === "setup" && !["done", "failed"].includes(e.state));
+const stage = () => !settingUp() ? "welcome" : mine().some(e => e.kind === "setup") ? "asking" : "working";
 function welcome() {
-  const help = el("p", { id: "w-help", class: "help", "aria-live": "polite" }), b = el("button", { class: "btn go", type: "submit" }, "Set up my profile");
-  const bad = (m, i) => { help.textContent = m; help.className = "help" + (m ? " bad" : ""); i?.focus(); };
-  const f = (id, label, hint, props = {}) => el("div", {}, el("label", { htmlFor: "w-" + id }, label), el("input", { id: "w-" + id, name: id, class: "field", type: "text", autocomplete: "off", "aria-describedby": "w-help", placeholder: hint, ...props }));
-  return [el("section", { class: "card welcome" }, el("h1", {}, "Welcome to job-pilot"), el("p", { class: "msg" }, "Add your resume and say what you want. Claude reads it, checks the details with you here, and then you can start finding jobs."),
-    el("form", { novalidate: true, onsubmit: async ev => {
+  const b = el("button", { class: "btn go", type: "submit" }, "Set up my profile"), help = el("p", { id: "w-help", class: "help", "aria-live": "polite" });
+  const helps = {}, fields = {};
+  const bad = (m, n) => {
+    const h = helps[n] || help; h.textContent = m; h.className = "help" + (m ? " bad" : "");
+    if (n) { fields[n].setAttribute("aria-invalid", String(!!m)); if (n === "resume") drop.classList.toggle("bad", !!m); if (m) fields[n].focus(); }
+  };
+  const tell = () => tray.fill(Object.fromEntries(Object.entries(fields).map(([n, i]) => [n, !!i.value.trim()])));
+  const f = (id, label, hint, props = {}) => {
+    helps[id] = el("p", { id: `w-${id}-h`, class: "help", "aria-live": "polite" });
+    fields[id] = el("input", { id: "w-" + id, name: id, class: "field", type: "text", autocomplete: "off", "aria-describedby": `w-${id}-h`, placeholder: hint, oninput: () => { bad("", id); tell(); }, onfocus: () => tray.lift(id), onblur: () => tray.lift(null), ...props });
+    return el("div", { class: id }, el("label", { htmlFor: "w-" + id }, label), fields[id], helps[id]);
+  };
+  // The real file input lies over the box, so a click, the keyboard and a dropped file all work without help.
+  const name = el("b", {}, "Choose your resume or drop it here"), kind = el("span", {}, "PDF, Word or LaTeX, up to 8 MB");
+  const resume = f("resume", "Your resume", null, { type: "file", class: "", accept: ".pdf,.docx,.tex", oninput: null, onchange: () => {
+    const file = fields.resume.files[0]; bad("", "resume"); tell(); drop.classList.toggle("has", !!file);
+    name.textContent = file ? file.name : "Choose your resume or drop it here";
+    kind.textContent = file ? `${file.size < 1048576 ? Math.max(1, Math.round(file.size / 1024)) + " KB" : (file.size / 1048576).toFixed(1) + " MB"}. Click to choose another` : "PDF, Word or LaTeX, up to 8 MB";
+  } });
+  const over = on => () => drop.classList.toggle("over", on);
+  const drop = el("div", { class: "drop", ondragenter: over(true), ondragover: over(true), ondragleave: over(false), ondrop: over(false) }, icon("file"), el("div", {}, name, kind), fields.resume);
+  helps.resume.before(drop);
+  tray.fill({});
+  return [el("h1", {}, "Start with your resume"), el("p", { class: "lead" }, "Claude reads it, checks the details with you, then looks for jobs that fit."),
+    el("form", { class: "join", novalidate: true, onsubmit: async ev => {
       ev.preventDefault();
-      const i = n => ev.target.elements[n], file = i("resume").files[0];
-      if (!file) return bad("Choose your resume first.", i("resume"));
-      if (file.size > 8 * 1024 * 1024) return bad("That file is too big. The limit is 8 MB.", i("resume"));
-      for (const n of ["roles", "places", "years"]) if (!i(n).value.trim()) return bad("Fill this in first.", i(n));
+      const file = fields.resume.files[0];
+      if (!file) return bad("Choose your resume first.", "resume");
+      if (!/\.(pdf|docx|tex)$/i.test(file.name)) return bad("Choose a PDF, Word (.docx) or LaTeX (.tex) file.", "resume");
+      if (file.size > 8 * 1024 * 1024) return bad("That file is too big. The limit is 8 MB.", "resume");
+      for (const [n, m] of [["roles", "Type at least one role."], ["places", "Type a place, or Remote."], ["years", "Type a number."]]) if (!fields[n].value.trim()) return bad(m, n);
+      const years = Number(fields.years.value); if (!(years >= 0 && years <= 60)) return bad("Type a number, such as 3.", "years");
       bad(""); b.disabled = true;
       try {
         const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(file); });
-        await act(b, "setup", { name: file.name, file: url.slice(url.indexOf(",") + 1), roles: i("roles").value, places: i("places").value, years: i("years").value }, bad);
-      } catch { bad("That file could not be read. Try again.", i("resume")); } finally { b.disabled = false; }
-    } }, f("resume", "Your resume (PDF, Word or LaTeX)", null, { type: "file", accept: ".pdf,.docx,.tex" }), f("roles", "Which roles do you want?", "Backend engineer, data engineer"), f("places", "Where?", "Remote in the US, or Example City"),
-      f("years", "Years of full-time experience", "0 if you are just starting", { inputMode: "decimal" }), help, el("div", { class: "row" }, b)),
-    el("p", { class: "quiet small" }, "Your resume is saved only on this computer, in your job-pilot folder. Claude reads it to set you up. Nothing is sent to an employer without your say."))];
+        await act(b, "setup", { name: file.name, file: url.slice(url.indexOf(",") + 1), roles: fields.roles.value, places: fields.places.value, years: fields.years.value }, m => bad(m));
+      } catch { bad("That file could not be read. Try again.", "resume"); } finally { b.disabled = false; }
+    } }, resume, f("roles", "Roles you want", "Backend engineer, data engineer"), f("places", "Where", "Remote in the US, or Example City"),
+      f("years", "Years of full-time experience", "0 if you are just starting", { inputMode: "decimal" }), el("div", {}, b, help)),
+    el("p", { class: "safe" }, "Your resume file stays in your job-pilot folder on this computer. Claude reads it to set you up. Nothing is sent to an employer without your say.")];
 }
+function start() {
+  const at = stage(), step = at === "welcome" ? 0 : S.setup.draft ? 2 : 1;
+  $("#start").className = "start " + at;
+  tray.mood(at);
+  if (drawn.first !== JSON.stringify(at)) delete drawn.first;      // the sent form still holds text, so draw would keep it
+  draw($("#first"), "first", at, () => at === "welcome" ? welcome() : [el("h1", {}, at === "asking" ? "Claude needs your answer" : "Setting up your profile"), el("p", { class: "lead" }, at === "asking" ? "Check this, then carry on. Nothing goes into your profile until you confirm it." : "Keep this page and Claude Code open. Questions for you appear here.")]);
+  draw($("#needs"), "needs", [mine(), S.questions, S.setup], needsYou);
+  draw($("#feed"), "feed", [S.queue, S.permission], () => S.queue.entries.length ? feed() : []);
+  draw($("#link"), "link", S.queue.worker_alive, () => [S.queue.worker_alive ? "Claude is connected" : "Claude is not connected"]);
+  draw($("#path"), "path", step, () => [["Add your resume", "And say what you want"], ["Check your details", "Claude asks, you confirm"], ["Approve your resume", "Then find jobs"]].map(([t, d], i) => el("li", { class: i < step ? "done" : i === step ? "now" : "", "aria-current": i === step ? "step" : null }, el("b", {}, t), d)));
+}
+
+// A tray of four cards, one per answer on the welcome form. A card stands up once its answer is there and lifts
+// while it is typed. The drawing follows Riffle from Hairline (MIT, see THIRD_PARTY_NOTICES.md).
+const tray = (() => {
+  const NS = "http://www.w3.org/2000/svg", KEYS = ["years", "places", "roles", "resume"], W = 84, H = 56, GAP = 27, TILT = -15, UP = 15, WALL = 18, S2 = Math.SQRT1_2, K = 1.5;
+  const X0 = -6, X1 = W + 6, Y0 = -16, Y1 = 3 * GAP + 10, still = matchMedia("(prefers-reduced-motion: reduce)");
+  const P = (x, y, z) => [200 + (x - y - (X0 + X1 - Y0 - Y1) / 2) * S2 * K, 196 + (((x + y - (X0 + X1 + Y0 + Y1) / 2) * S2) / 2 - z * 0.866) * K];
+  const d = (pts, shut = true) => "M" + pts.map(p => p.map(n => n.toFixed(2)).join(" ")).join("L") + (shut ? "Z" : "");
+  // every corner of a closed outline becomes a short curve
+  const round = (pts, r) => pts.flatMap((p, i) => {
+    const a = pts.at(i - 1), b = pts[(i + 1) % pts.length], to = q => { const n = Math.hypot(q[0] - p[0], q[1] - p[1]), t = Math.min(r, n / 2) / n; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }, s = to(a), e = to(b);
+    return [0, .25, .5, .75, 1].map(t => [0, 1].map(k => (1 - t) ** 2 * s[k] + 2 * t * (1 - t) * p[k] + t * t * e[k]));
+  });
+  const box = (x0, y0, x1, y1, r) => round([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], r), ring = (u, v, r) => Array.from({ length: 25 }, (_, i) => [u + r * Math.cos(i * Math.PI / 12), v + r * Math.sin(i * Math.PI / 12)]);
+  // what each card shows, near its top edge where the card in front leaves it visible
+  const MARK = {
+    resume: [[[8, 46], [34, 46]], ...[38, 32, 26, 20].map((v, i) => [[8, v], [i % 2 ? 62 : 76, v]])],
+    roles: [box(8, 38, 44, 48, 3), box(48, 38, 76, 48, 3), box(8, 25, 30, 35, 3), box(34, 25, 70, 35, 3)],
+    places: [ring(42, 38, 10), ring(42, 38, 3.5), [[8, 38], [32, 38]], [[52, 38], [76, 38]]],
+    years: [16, 24, 32, 40].map((h, i) => box(12 + i * 17, 8, 21 + i * 17, 8 + h, 2)),
+  };
+  let svg, cards, frame = 0, last = 0, timer = 0, turn = 0, full = {}, lifted = null, now = "";
+  const path = (cls, pts, parent, shut) => { const n = document.createElementNS(NS, "path"); n.setAttribute("class", cls); if (pts) n.setAttribute("d", d(pts, shut)); parent.append(n); return n; };
+  function make() {
+    svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "40 34 320 262"); svg.setAttribute("class", "tray"); svg.setAttribute("aria-hidden", "true");
+    const out = box(X0, Y0, X1, Y1, 7), inn = box(X0 + 2.6, Y0 + 2.6, X1 - 2.6, Y1 - 2.6, 5), at = (r, z) => r.map(([x, y]) => P(x, y, z));
+    // the near half of an outline, from its left end to its right end
+    const near = r => { const q = r.map(p => [...p, P(p[0], p[1], 0)]), l = q.reduce((m, p) => p[2][0] < m[2][0] ? p : m), g = q.reduce((m, p) => p[2][0] > m[2][0] ? p : m), y = x => l[2][1] + (g[2][1] - l[2][1]) * (x - l[2][0]) / (g[2][0] - l[2][0]); return q.filter(p => p === l || p === g || p[2][1] > y(p[2][0])).sort((m, n) => m[2][0] - n[2][0]).map(p => [p[0], p[1]]); };
+    const no = near(out), ni = near(inn), rim = at(no, WALL), foot = at(no, 0), lip = at(ni, WALL);
+    path("", at(out, WALL), svg); path("nf", at(inn, WALL), svg);
+    cards = KEYS.map((key, i) => { const g = document.createElementNS(NS, "g"); svg.append(g); return { key, g, i, back: path("", null, g), face: path("sil", null, g), marks: MARK[key].map(() => path("nf", null, g)), a: TILT, z: 0 }; });
+    path("fo", [...lip, ...foot.slice().reverse()], svg); path("nf", lip, svg, false); path("nf", rim, svg, false); path("nf sil", [rim[0], ...foot, rim.at(-1)], svg, false);
+    const mid = (X0 + X1) / 2; path("nf", box(mid - 12, 5.5, mid + 12, 12, 3).map(([x, z]) => P(x, Y1, z)), svg);
+    cards.forEach(pose);
+  }
+  function pose(c) {
+    const t = c.a * Math.PI / 180, sin = Math.sin(t), cos = Math.cos(t), tab = 8 + (3 - c.i) * 16;
+    const at = back => ([u, v]) => P(u, c.i * GAP + v * sin - back * cos, v * cos + back * sin + c.z);
+    const edge = round([[0, 0], [W, 0], [W, H], [tab + 20, H], [tab + 18, H + 7], [tab + 2, H + 7], [tab, H], [0, H]], 2.6);
+    c.back.setAttribute("d", d(edge.map(at(1.6)))); c.face.setAttribute("d", d(edge.map(at(0)))); c.marks.forEach((m, i) => m.setAttribute("d", d(MARK[c.key][i].map(at(0)), MARK[c.key][i].length > 2)));
+  }
+  const goal = c => { const up = lifted === c.key; return [up || full[c.key] ? 0 : TILT, up ? UP : 0]; };
+  function tick(t) {
+    const k = still.matches ? 1 : 1 - Math.exp(-Math.min(.05, (t - last) / 1000) * 10); last = t; let more = false;
+    for (const c of cards) { const [a, z] = goal(c); c.a += (a - c.a) * k; c.z += (z - c.z) * k; if (Math.abs(a - c.a) + Math.abs(z - c.z) < .05) { c.a = a; c.z = z; } else more = true; pose(c); }
+    frame = more && svg.isConnected ? requestAnimationFrame(tick) : 0;
+  }
+  function wake() {
+    if (!svg) return;
+    for (const c of cards) c.g.setAttribute("class", (full[c.key] ? "on " : "") + (lifted === c.key ? "up" : ""));
+    if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+  }
+  return {
+    node() { if (!svg) make(); return svg; },
+    fill(f) { full = f; wake(); },
+    lift(key) { if (now === "welcome") { lifted = key; wake(); } },
+    // while Claude works the cards lift in turn; when it asks, they stand still
+    mood(m) {
+      if (m === now) return;
+      clearInterval(timer); lifted = null; full = m === "welcome" ? {} : Object.fromEntries(KEYS.map(k => [k, true])); now = m;
+      if (m === "working" && !still.matches) timer = setInterval(() => { if (!svg.isConnected) { clearInterval(timer); now = ""; } else if (!document.hidden) { lifted = KEYS[3 - turn++ % 4]; wake(); } }, 1400);
+      wake();
+    },
+  };
+})();
 
 // ---------------------------------------------------------------- jobs
 const STATUS = { found: "Not rated", triaged: "Rated", prepared: "Resume ready", filled: "Form filled", submitted: "Applied", skipped: "Skipped", replied: "Replied", rejected: "Rejected", interview: "Interview", offer: "Offer" };
@@ -604,11 +753,14 @@ function render(force) {
   const first = view.at === "home" && S.setup.needed && !S.jobs.length && !S.applications.length;
   if (first !== !!$("#first") && view.at === "home") v.replaceChildren();
   if (first) {
-    if (!$("#first")) { v.replaceChildren(el("div", { id: "first" }), el("div", { id: "needs", class: "needs" }), el("div", { id: "feed" })); for (const k of ["first", "feed", "needs", "view"]) delete drawn[k]; }
-    if (drawn.first !== String(settingUp())) delete drawn.first;      // the sent form still holds text, so draw would keep it
-    draw($("#first"), "first", settingUp(), () => settingUp() ? [el("h1", {}, "Setting up your profile"), el("p", { class: "lead" }, "Keep this page open. Claude asks here when it needs you.")] : welcome());
-    draw($("#needs"), "needs", [mine(), S.questions, S.setup], needsYou);
-    draw($("#feed"), "feed", [S.queue, S.permission], () => S.queue.entries.length ? feed() : []);
+    if (!$("#first")) {
+      v.replaceChildren(el("div", { id: "start", class: "start" },
+        el("div", { class: "startbar" }, el("p", { class: "brand" }, el("span", { "aria-hidden": "true" }, "j"), "job-pilot"), el("p", { id: "link", class: "quiet" }), el("button", { type: "button", class: "btn plain", onclick: () => go("profile") }, "Look around")),
+        el("div", { class: "talk" }, el("div", { id: "first" }), el("div", { id: "needs", class: "needs" }), el("div", { id: "feed" })),
+        el("div", { class: "scene" }, tray.node(), el("ol", { id: "path", class: "path", "aria-label": "Setup steps" }))));
+      for (const k of ["first", "feed", "needs", "view", "link", "path"]) delete drawn[k];
+    }
+    start();
     return;
   }
   if (view.at === "home") {
