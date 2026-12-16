@@ -6,7 +6,7 @@ Instructions for working on the job-pilot plugin itself. The plugin's runtime be
 
 A Claude Code plugin. Its parts:
 
-- `skills/job-search/SKILL.md`: the `/job-pilot:job-search` skill. It holds the modes (init, doctor, find, triage, status, prepare, apply, run, dashboard, benchmark), the hard rules, the triage rubric and the templates.
+- `skills/job-search/SKILL.md`: the `/job-pilot:job-search` skill. With no mode it starts job-pilot and opens the dashboard. It holds the modes (init, doctor, find, triage, status, prepare, apply, run, dashboard, benchmark), the hard rules, the triage rubric and the templates.
 - `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 18 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, outcomes_summary, stage_upload, submit_check, submit_next, submit_log, add_job, open_dashboard, queue_next, queue_update and benchmark_report. It also serves the dashboard page (`dashboard.py`, `dashboard.html`).
 - `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and, through `server/pilotfish.sh`, the pilotfish browser. The script makes the upload folder first, because pilotfish refuses to start without it, and resolves the path as `paths.py` does. Both are pointed at `${user_config.job_pilot_home}/upload`.
@@ -86,15 +86,18 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - Nothing in the server may write to stdout, which carries the MCP protocol. A program it starts (`_open_file`: the browser, a PDF viewer) gets no stdout either. Tests replace `_open_file`, so they never open anything.
   - The page writes to `facts.yaml` only under `answers:`, through `answers.save`. The welcome page saves the resume to `resume/original.<ext>`, a fixed name, and queues a `setup` task: the session writes the profile.
 - **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent, or the page visibly refused it (`not_sent`). pilotfish has one tab and can't open another: `tab` marks the entry whose form is in it, and other jobs are `parked`.
+- **A session that works the queue must never end its turn without waiting.** After every `queue_update`, including `needs_you`, it calls `queue_next` and starts the wait it gives. Otherwise nobody hears the user's answer and the page looks frozen. Test changes to this flow in a real session: unit tests don't catch it.
 - **The hook** only observes: no output, always exit 0, and never the tool's input.
 - **`usage.py`** stores counts and times only, never chat text. The plugin's pilotfish tools start with `mcp__plugin_job-pilot_pilotfish__`. Raise `VERSION` when the counting changes.
-- **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
+- **New `apply_policy` settings** that let Claude act for the user default to `false` in `templates/facts.example.yaml`. They are asked for in `init`, left off by setup on the page (which says in the chat how to turn them on), shown by `doctor` and pinned by a test (`test_workspace.py`, `test_doctor.py`).
 - **Getting started stays simple:** add the plugin, then `/job-pilot:job-search` with no mode. Both ways of working must keep doing everything: the dashboard, and commands or plain requests in the chat. `job_pilot_home` has a default, so nobody is asked for it.
-- **Installing tools:** Claude Code has no install-time script for plugins, so `init` checks for uv, Node.js and tectonic with the shell and installs what is missing. It always asks first, and never uses `sudo`. The skill loads even when both servers fail to start.
+- **Installing tools:** Claude Code has no install-time script for plugins, so the start, `init` and `doctor` check for uv, Node.js and tectonic with the shell and offer to install what is missing. Always ask first, and never use `sudo`. The skill loads even when both servers fail to start.
 - **Prose:** Write the README and SKILL.md plainly, with short sentences and tables where they help. Keep README setup to a few short steps. Don't put run statistics in the README, except the browser benchmark in "pilotfish vs Claude in Chrome". Keep its limits (how many forms, date, model, how cost is estimated) and the rows where pilotfish does worse, and never name the companies.
 - **Commits:** small and staged by topic, messages in the imperative mood. Push straight to `main` (no pull requests), then check that CI passes on both Python versions. Installed copies update only when the version changes: `plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__` must match.
 
 ## Testing the plugin locally
+
+To test as a new user, the data folder must be empty. `job_pilot_home` is saved per user in `~/.claude/settings.json`, so updating keeps the old profile. Point it at a new folder with `/plugin configure job-pilot@job-pilot`, and never delete a real data folder to test. Don't apply to real jobs from a test profile: it doesn't know the earlier applications.
 
 Look at every dashboard change in a real browser, with made-up data in a temporary `JOB_PILOT_HOME`: light, dark and phone width. The tests don't cover how it looks.
 

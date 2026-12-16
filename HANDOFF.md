@@ -4,9 +4,9 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is the release candidate for v0.4.0. The version in `plugin.json`, `pyproject.toml` and `job_pilot.__version__` is 0.4.0. No earlier version was tagged. There is no git tag or GitHub release yet.
-- 366 server tests pass locally (`cd server && uv run pytest`), with tectonic, so no test is skipped. 0.4.0 is pushed, and CI passes on Python 3.10 and 3.13.
-- Of what is new in 0.4.0, the benchmark has run live in Claude Code (one Greenhouse and one Lever form), and "What's working" was looked at in a browser with made-up data, dark theme only. The rest is covered by unit tests only (see Known gaps).
+- `main` at https://github.com/r1-yash/job-pilot is at 0.5.0 (`plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__`). There is no git tag or GitHub release yet.
+- 382 server tests pass locally (`cd server && uv run pytest`) and in CI on Python 3.10 and 3.13, with tectonic, so none is skipped.
+- **New in 0.5.0:** one command to start, setup on the dashboard, offers to install missing tools, a default data folder, no restart, and a short README. How far it is tested is under [Start and setup](#start-and-setup-050).
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
 - Workflow: commit on `main` by topic, run the tests and the scan, push directly. No pull requests.
@@ -74,11 +74,12 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - `benchmarks/runs.json` is also the list of jobs blocked from auto-submit. Deleting it lifts the block.
 
 **Setup**
+- See [Start and setup](#start-and-setup-050). `init` does the same in the chat.
 - `init_workspace` creates the data folder from `templates/`.
 - `doctor` checks tools, the data folder, the upload folder, the profile, targets and the tracker.
 
 **Skill** (`skills/job-search/SKILL.md`)
-- Modes: init, doctor, find, triage, status, prepare, apply, run and dashboard.
+- Modes: init, doctor, find, triage, status, prepare, apply, run, dashboard and benchmark. With no mode it starts job-pilot and opens the dashboard.
 - Hard rules 1–7.
 - `init` asks about four `apply_policy` settings. Claude changes each only when the user asks, and each defaults to `false`:
   - `auto_submit`: Claude clicks submit when every check passes.
@@ -93,8 +94,27 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
-- Start (0.5.0): `/job-pilot:job-search` with no mode installs missing tools (it asks first), makes the data folder and opens the dashboard. A new user gets a welcome page that takes the resume and queues a `setup` task. `init` still does it in the chat. Not tested: installing the tools on a clean machine.
-- README: kept short. Hero picture, what it does, pilotfish vs Claude in Chrome, install, pictures, commands, guardrails, the auto-submit checks. The rest is in `docs/guide.md` (dashboard, outcomes, token counts, fewer interruptions, auto-submit settings, experience level, data layout, how memory works, known limitations) and `docs/benchmark.md` (full browser results and how to run one). By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
+- README: kept short. Hero picture, what it does, pilotfish vs Claude in Chrome, getting started, pictures, commands, guardrails, the auto-submit checks. The rest is in `docs/guide.md` (dashboard, outcomes, token counts, fewer interruptions, auto-submit settings, experience level, data layout, how memory works, known limitations) and `docs/benchmark.md` (full browser results and how to run one). By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
+
+## Start and setup (0.5.0)
+
+The aim: someone who doesn't code can start, then use the dashboard, or commands and plain requests in the chat. Both must keep doing everything.
+
+**How it works**
+1. The user adds the plugin and types `/job-pilot:job-search`. Claude Code can't run anything when a plugin is installed, so one command is the least possible. The page isn't opened at every session start on purpose: it would pop up during other work.
+2. The skill checks uv, Node.js and tectonic with the shell, and offers to install what is missing. It loads even when both servers fail to start.
+3. `init_workspace`, then `open_dashboard`. Without a master resume, jobs or applications, Home shows the welcome page (`welcome()` in `dashboard.html`).
+4. The form goes to `do_setup`, which saves the resume as `resume/original.<ext>` (8 MB at most) and queues a `setup` task.
+5. The session follows "Setup from the page" in SKILL.md: it confirms the profile in two messages, builds the master, and waits for approval on the page. **Open the draft resume** opens the PDF (`do_draft`).
+6. `apply_policy` stays off. The chat tells the user how to change it.
+
+**Tested on 2026-12-16**
+- With the tools hidden, the skill loads, names what is missing and asks first.
+- A whole setup in a real session (`claude -p`, Sonnet), with a script as the user and a made-up resume: from the queued form to an approved master. The first try failed, because the session asked its question and ended its turn without waiting for the answer. Step 7 of `dashboard` mode now says to always go back to `queue_next`.
+- The welcome page in a browser: light, dark, phone width, and its error messages.
+- The author's own install from GitHub, as a new user, after removing 0.4.0. On the first try the install line didn't finish, so the command was unknown. The cause isn't known. If others trip there, make that README step clearer.
+
+**Not tested:** installing the tools for real, the welcome form in a live session (the script queued it directly), and Word files there.
 
 ## First live run (2026-12-14)
 
@@ -154,7 +174,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 - **Years required** are read from the posting by a simple pattern, which takes the first requirement it finds.
 - **Other documents** (a transcript, a cover letter file) can't be attached: `stage_upload` and `submit_check` allow only the resume. Such jobs end as failed.
 - **`add_job` on Workday and Workable** is tested only with made-up responses. Greenhouse, Lever, Ashby and SmartRecruiters were checked against real postings.
-- **Never tested as a stranger would install it.** The author's first live run (above) went through `init` → `find` → `triage` → `prepare` → `apply`, but from an existing install. Nobody has yet run `/plugin marketplace add r1-yash/job-pilot` on a clean machine.
+- **Never tested on a clean machine.** The author installed 0.5.0 from GitHub as a new user, but with uv, Node.js and tectonic already there. On a Mac without Homebrew, the user must run the Node.js installer themselves.
 - **Filters can't combine** "entry-level anywhere" with "anything at home or remote" (finding 3).
 - **PDF link reading** is tested only on PDFs made by tectonic and pypdf. Resumes exported from Word, Google Docs or Canva may place links differently.
 - **`auto_submit` can't be code-enforced against an edit to `facts.yaml`.** The skill forbids Claude from turning it on, but the setting is a plain file.
@@ -178,14 +198,15 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 
 ## Next steps, in order
 
-1. **Test 0.4.0 by hand** (the list under Known gaps).
-2. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its table and the ones in `docs/benchmark.md`.
-3. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
-4. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
-5. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
-6. **README demo:** pictures of the dashboard's home, Jobs, rating, Applications and Usage pages are in (`docs/`, made-up jobs). Still useful: a short GIF, or pictures of a tailored PDF and a filled form.
-7. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-8. **Tag the release** and publish a GitHub release with short notes.
+1. **Finish the new-user test of 0.5.0**: the welcome form, setup, then find and rate jobs. Fix what confuses, then have someone who doesn't code follow the README on their own computer.
+2. **Test what 0.4.0 added by hand** (the list under Known gaps).
+3. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its table and the ones in `docs/benchmark.md`.
+4. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
+5. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
+6. **Clean-machine run-through**, without uv, Node.js and tectonic. Follow only the README, with real resumes (a PDF from Word or Google Docs, and a DOCX), up to `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
+7. **README demo:** pictures of the dashboard's home, Jobs, rating, Applications and Usage pages are in (`docs/`, made-up jobs). Still useful: a short GIF, or pictures of a tailored PDF and a filled form.
+8. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
+9. **Tag the release** and publish a GitHub release with short notes.
 
 Later:
 - `filters.entry_level_anywhere` (finding 3)
