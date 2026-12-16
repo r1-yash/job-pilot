@@ -177,13 +177,14 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 
 ## Next steps, in order
 
-1. **Test 0.4.0 by hand** (the list under Known gaps), then push and check CI. Retake `docs/dashboard.png` with made-up jobs if the home page looks different, and consider a second picture of the Applications page.
-2. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
-3. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
-4. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
-5. **README demo:** the dashboard picture is in (`docs/dashboard.png`, made-up jobs). Still useful: a short GIF, or pictures of triage output, a tailored PDF and a filled form.
-6. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
-7. **Tag the release** and publish a GitHub release with short notes.
+1. **Test 0.4.0 by hand** (the list under Known gaps), then push and check CI.
+2. **Retake `docs/dashboard.png`** with made-up jobs, so it shows 0.4.0. The Applications page with "What's working" would make a good second picture.
+3. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
+4. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
+5. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
+6. **README demo:** the dashboard picture is in (`docs/dashboard.png`, made-up jobs). Still useful: a short GIF, or pictures of triage output, a tailored PDF and a filled form.
+7. **Plugin icon:** a square PNG at `.claude-plugin/icon.png` (512–2048 px).
+8. **Tag the release** and publish a GitHub release with short notes.
 
 Later:
 - `filters.entry_level_anywhere` (finding 3)
