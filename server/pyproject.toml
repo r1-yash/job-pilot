@@ -1,6 +1,6 @@
 [project]
 name = "job-pilot"
-version = "0.5.0"
+version = "0.6.0"
 description = "MCP server for the job-pilot Claude Code plugin: fetch, track, fact-check and submit-gate job applications."
 readme = "README.md"
 license = "MIT"
