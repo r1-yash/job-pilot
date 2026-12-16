@@ -11,7 +11,8 @@ A Claude Code plugin. Its parts:
 - `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and the pilotfish browser. Both are pointed at `${user_config.job_pilot_home}/upload`.
 - `THIRD_PARTY_NOTICES.md`: the license of BoardUI, whose look the dashboard adapts. Keep it while that styling is used.
-- `docs/*.png`: the pictures in the README (dashboard, jobs, rating, applications, usage). Retake them when the page's look changes, with made-up jobs only, never from a real data folder.
+- `docs/guide.md`, `docs/benchmark.md`: the reference text behind the README. Put new detail there and keep the README short. The browser benchmark table is in both the README and `docs/benchmark.md`: change them together.
+- `docs/*.png`: the pictures in the README and guide (dashboard, jobs, rating, applications, usage). Retake them when the page's look changes, with made-up jobs only, never from a real data folder.
 
 User data never lives in this repo. It is kept in the folder the user picks as `job_pilot_home` (default `~/job-pilot`).
 

@@ -93,7 +93,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
-- README: CI badge, status, a five-step setup, commands, the dashboard (with token counts and fewer interruptions), data layout, guardrails, how memory works, auto-submit (with consent and code settings), pilotfish vs Claude in Chrome, known limitations, developer notes. By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
+- README: kept short. Hero picture, what it does, pilotfish vs Claude in Chrome, install, pictures, commands, guardrails, the auto-submit checks. The rest is in `docs/guide.md` (dashboard, outcomes, token counts, fewer interruptions, auto-submit settings, experience level, data layout, how memory works, known limitations) and `docs/benchmark.md` (full browser results and how to run one). By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
 
 ## First live run (2026-12-14)
 
@@ -178,7 +178,7 @@ The author ran 0.2.0's dashboard on real postings, with auto-submit on. The queu
 ## Next steps, in order
 
 1. **Test 0.4.0 by hand** (the list under Known gaps).
-2. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its tables.
+2. **More benchmark runs.** The README comparison rests on one Greenhouse and one Lever form. Add an Ashby form and repeat runs, then update its table and the ones in `docs/benchmark.md`.
 3. **A live dashboard run**: rate a batch, apply to one job, then Apply to the best. Check the list under Known gaps.
 4. **Workday 429 backoff** in `fetch.py` (finding 7), with a test.
 5. **Fresh-install run-through** on a clean machine or user account. Follow only the README's setup steps, then `init` with real resumes (a PDF from Word or Google Docs, and a DOCX) → `doctor` → `find` → `triage` → `prepare` → `apply`. Do it once with every `apply_policy` setting off, and once with `auto_submit`, `auto_consent` and `auto_verify_code` on, to test the email code step live. Fix what breaks.
