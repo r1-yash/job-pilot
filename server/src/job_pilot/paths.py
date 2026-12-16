@@ -12,6 +12,7 @@ Layout of the data folder:
   queue.json         the dashboard's apply queue (with queue.wake, queue.worker.lock, queue.session)
   permission.json    there only while Claude Code waits for the user's permission in the terminal
   usage.json         token totals per session, kept after Claude Code deletes its logs
+  benchmarks/        runs.json (the jobs it lists are never auto-submitted) and one report per day
   jobs/<job_id>/     jd.md, meta.json, triage.md, resume.tex, <Name>_Resume.pdf, answers.md,
                      versions.json (hashes), sent/ (the PDF an application was sent with)
   resume/master.tex  the approved master resume (path configurable: facts.yaml resume_tex)

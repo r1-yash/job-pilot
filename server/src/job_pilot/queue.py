@@ -25,7 +25,7 @@ import uuid
 
 from filelock import FileLock, Timeout
 
-from . import config, fetch, gate, paths, tracker
+from . import benchmark, config, fetch, gate, paths, tracker
 
 STATES = ("queued", "working", "needs_you", "parked", "submitting", "filled", "submitted", "done", "failed")
 OPEN = {"queued", "working", "needs_you", "parked", "submitting", "filled"}
@@ -124,6 +124,20 @@ def _new(**fields) -> dict:
 def _tab_holder(data: dict, but: str = "") -> dict | None:
     """The entry whose form is waiting in this session's browser tab. A closed session's tab is gone."""
     return next((e for e in data["entries"] if e["tab"] == WORKER_ID and e["state"] in OPEN and e["id"] != but), None)
+
+
+def benchmark_problem(job_id: str) -> str | None:
+    """Why a benchmark of this job can't start now: it would share upload/ and the browser tab with the queue."""
+    alive = worker_alive()
+    with tracker.locked(queue_path()):
+        data = _load()
+    if _same_job(data, job_id):
+        return f"{job_id} is in the dashboard's queue. Finish it or remove it there first."
+    if alive and str(paths.home()) not in _held:
+        return "another Claude Code session is working the dashboard's queue, and shares the upload folder. Close it first."
+    if _tab_holder(data):
+        return "a form on the dashboard is waiting for the user in the browser tab. Finish it first."
+    return None
 
 
 def _same_job(data: dict, job_id: str, but: str = "") -> dict | None:
@@ -230,11 +244,11 @@ def best_jobs(data: dict | None = None) -> list[dict]:
         with tracker.locked(queue_path()):
             data = _load()
     policy = config.policy()
-    entries = gate.logged_entries(policy)
+    entries, benchmarked = gate.logged_entries(policy), benchmark.jobs()
     # Ask the gate about everything except what preparing the job, or the user, still has to settle.
     as_if = {**policy, "auto_submit": True, "daily_submit_cap": None}
     rows = [r for r in tracker.read_rows() if r["status"] in ("triaged", "prepared", "filled")
-            and not gate.problems(as_if, {**r, "status": "prepared"}, r["job_id"], entries)
+            and not gate.problems(as_if, {**r, "status": "prepared"}, r["job_id"], entries, benchmarked)
             and not _same_job(data, r["job_id"])]
     busy = {gate._company_key(r["company"]) for r in tracker.read_rows() if _same_job(data, r["job_id"])}
     last = {e["job_id"]: e for e in data["entries"] if e["job_id"]}                 # the newest entry of each job
@@ -334,6 +348,9 @@ def update(entry_id: str, state: str | None = None, message: str | None = None,
                 raise QueueError(f"{job_id} is already in the queue as entry {twin['id']} ({twin['state']}). "
                                  "Set this entry to failed and say so.")
             e["job_id"] = job_id
+        if state == "submitting" and e["job_id"] in benchmark.jobs():
+            raise QueueError("this job was used in a benchmark, so it is never submitted automatically. Do NOT click submit: "
+                             "set filled, and leave it to the user.")
         if state == "submitted" and not gate.is_logged(gate.logged_entries(config.policy()), e["job_id"]):
             raise QueueError("not in submissions.log yet. Call submit_log after the confirmation page, then set submitted.")
         if e["kind"] == "run" and state == "done":

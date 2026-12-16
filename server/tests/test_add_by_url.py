@@ -139,6 +139,6 @@ def test_closed_posting_and_board_errors(home, monkeypatch):
 def test_hold_list_and_cooldown_ignore_case_and_spacing():
     row = make_row("examplecorp__7", company="Example Corp", verdict="apply", status="prepared")
     policy = {"auto_submit": True, "hold": {"companies": ["example  corp"]}}
-    assert any("hold.companies" in p for p in gate.problems(policy, row, row["job_id"], []))
+    assert any("hold.companies" in p for p in gate.problems(policy, row, row["job_id"], [], set()))
     entries = [[gate.today(), "other__1", "EXAMPLE CORP", "Engineer", "u"]]
-    assert any("already applied" in p for p in gate.problems({"auto_submit": True}, row, row["job_id"], entries))
+    assert any("already applied" in p for p in gate.problems({"auto_submit": True}, row, row["job_id"], entries, set()))

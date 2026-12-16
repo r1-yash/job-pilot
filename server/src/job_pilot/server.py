@@ -6,7 +6,7 @@ import shlex
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
 from . import doctor as doctor_mod
-from . import config, dashboard, fetch, gate, outcomes, queue, resume, tracker, workspace
+from . import benchmark, config, dashboard, fetch, gate, outcomes, queue, resume, tracker, workspace
 from .config import ConfigError
 
 mcp = MCPServer("job-pilot")
@@ -218,7 +218,7 @@ def stage_upload(job_id: str) -> str:
 def submit_check(job_id: str) -> str:
     """Run right before clicking submit. Prints OK only if every automatic guardrail passes:
     auto_submit is true, verdict matches only_verdict, status is prepared/filled, under the daily
-    cap, not on hold, not already submitted, no application to the same company within
+    cap, not on hold, not already submitted, never used in a benchmark, no application to the same company within
     apply_policy.reapply_cooldown_days (default 90), and the upload folder holds exactly this job's PDF.
     Anything else prints BLOCK lines: then do not click submit; stop and hand over to the user.
 
@@ -260,6 +260,39 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
     try:
         return gate.submit_log(job_id, company, title, url)
     except (ConfigError, tracker.TrackerError) as e:
+        return _err(e)
+
+
+@tool
+def benchmark_report(jobs: list[str] | None = None, job_id: str | None = None, browser: str | None = None,
+                     result: str | None = None, reason: str | None = None) -> str:
+    """Compare pilotfish with Claude in Chrome on the same prepared applications. Used by benchmark mode only,
+    which never submits: a job in a benchmark is blocked from auto-submit from then on.
+
+    - With `jobs`: says which run is next, or NONE.
+    - With `job_id` and `browser`: starts that run. Call it before anything else the run needs.
+    - With `result` as well: ends the run.
+    - Without arguments: the comparison (tokens, browser calls, browser time, wall time, filled or not) per job and
+      per browser. It is also saved to benchmarks/<date>.md, without company names, so it can be shared.
+
+    Args:
+        jobs: the job IDs of the whole benchmark, always in the same order.
+        job_id: the job this run fills.
+        browser: pilotfish or claude-in-chrome.
+        result: filled (every field, nothing left for the user) or needs_user.
+        reason: with needs_user: captcha, login, consent, missing_fact, missing_file, form_error or other.
+    """
+    try:
+        if jobs:
+            return benchmark.next_run(jobs)
+        if job_id and result:
+            return benchmark.end(job_id, browser, result, reason)
+        if job_id:
+            return benchmark.start(job_id, browser)
+        if browser or result or reason:
+            return "ERROR: give a job_id too."
+        return benchmark.report()
+    except (benchmark.BenchmarkError, queue.QueueError, tracker.TrackerError, ConfigError, ValueError, OSError) as e:
         return _err(e)
 
 

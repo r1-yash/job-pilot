@@ -6,6 +6,7 @@ submit_check enforces facts.yaml apply_policy and the upload folder:
   - under daily_submit_cap (if set), not on hold, not already in submissions.log
   - no application to the same company in the last reapply_cooldown_days (default 90, null = off),
     including ones the user made outside job-pilot and logged with submit_log
+  - the job was never used in a benchmark (benchmark.py)
   - upload/ holds exactly one file, byte-identical to this job's tailored PDF
   - that PDF has the target page count: facts.yaml resume.pages, else the level's default, else 1
     (or one fewer, the fallback), and with 2+ pages a last page at least half full (counted again
@@ -20,7 +21,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import config, paths, resume, tracker, versions
+from . import benchmark, config, paths, resume, tracker, versions
 
 
 def today() -> str:
@@ -170,7 +171,8 @@ def stage_upload(job_id: str) -> str:
 
 
 # ---------------------------------------------------------------- the gate
-def problems(policy: dict, row: dict | None, job_id: str, entries: list[list[str]]) -> list[str]:
+def problems(policy: dict, row: dict | None, job_id: str, entries: list[list[str]], benchmarked: set[str]) -> list[str]:
+    """Why this job may not be submitted automatically. `benchmarked` is benchmark.jobs(): no caller may leave it out."""
     out = []
     if policy.get("auto_submit") is not True:
         out.append("apply_policy.auto_submit is not true (only the user can turn it on)")
@@ -187,6 +189,8 @@ def problems(policy: dict, row: dict | None, job_id: str, entries: list[list[str
         out.append(f"daily cap reached ({n}/{cap} today)")
     if is_logged(entries, job_id):
         out.append("already in submissions.log")
+    if job_id in benchmarked:
+        out.append("this job was used in a benchmark, so it is never submitted automatically (the user may submit it)")
     hold = policy.get("hold") or {}
     if job_id in (hold.get("job_ids") or []):
         out.append(f"job {job_id} is in apply_policy.hold.job_ids")
@@ -210,7 +214,7 @@ def submit_check(job_id: str) -> str:
     facts = config.facts()
     policy = config.policy(facts)
     entries = logged_entries(policy)
-    errs = problems(policy, tracker.get_row(job_id), job_id, entries)
+    errs = problems(policy, tracker.get_row(job_id), job_id, entries, benchmark.jobs())
     up = upload_problem(job_id, facts)
     if up:
         errs.append(up)
@@ -223,7 +227,8 @@ def submit_next() -> str:
     facts = config.facts()
     policy = config.policy(facts)
     entries = logged_entries(policy)
-    cands = [r for r in tracker.read_rows() if not problems(policy, r, r["job_id"], entries)]
+    benchmarked = benchmark.jobs()
+    cands = [r for r in tracker.read_rows() if not problems(policy, r, r["job_id"], entries, benchmarked)]
     cands.sort(key=lambda r: (r["status"] != "filled", -int(r["fit_score"] or 0)))
     if not cands:
         return f"NONE: no eligible job ({_cap_text(policy, entries)})"

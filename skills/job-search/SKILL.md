@@ -1,7 +1,7 @@
 ---
 name: job-search
 description: Job-search pipeline. Sets up the user's profile from their resume (init), finds roles on public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday), triages each job description against the user's own facts as apply/stretch/skip, tailors a fact-checked resume PDF of the length set for the user's experience level, and fills applications in the browser (pilotfish), submitting by itself only if the user chose auto-submit and every guardrail passes. Can also open a local dashboard where the user queues jobs to apply to. Use when the user runs /job-pilot:job-search or asks to set up a job search, to find, triage, prepare or apply to jobs, or to open the dashboard.
-argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N] | dashboard"
+argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prepare <job_id> | apply <job_id> | run [N] | dashboard | benchmark <job_id> [<job_id> ...]"
 ---
 
 # /job-pilot:job-search
@@ -9,8 +9,8 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
 ## Where things are
 
 **Tools.** Two MCP servers ship with this plugin:
-- **job-pilot**, tools named `mcp__plugin_job-pilot_job-pilot__<tool>`. This file calls them by their short names: `doctor`, `init_workspace`, `fetch_jobs`, `tracker_list`, `tracker_set`, `tracker_summary`, `outcomes_summary`, `extract_resume_text`, `build_resume`, `stage_upload`, `submit_check`, `submit_next`, `submit_log`, `add_job`, `open_dashboard`, `queue_next`, `queue_update`.
-- **pilotfish** (the browser), tools named `mcp__plugin_job-pilot_pilotfish__browser_*`.
+- **job-pilot**, tools named `mcp__plugin_job-pilot_job-pilot__<tool>`. This file calls them by their short names: `doctor`, `init_workspace`, `fetch_jobs`, `tracker_list`, `tracker_set`, `tracker_summary`, `outcomes_summary`, `extract_resume_text`, `build_resume`, `stage_upload`, `submit_check`, `submit_next`, `submit_log`, `add_job`, `open_dashboard`, `queue_next`, `queue_update`, `benchmark_report`.
+- **pilotfish** (the browser), tools named `mcp__plugin_job-pilot_pilotfish__browser_*`. Claude in Chrome is used only in `benchmark` mode.
 
 **Data folder.** It belongs to the user, and all of their data lives there:
 - It is set by the plugin option `job_pilot_home`, usually `~/job-pilot`.
@@ -29,6 +29,7 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
 | `upload/` | The only folder the browser can upload from. Change it **only** with `stage_upload`. |
 | `submissions.log` | One line per submitted application, including ones the user made outside job-pilot. Change it **only** with `submit_log`. |
 | `history.csv` | One line per status change, with its date. Written by the tracker. |
+| `benchmarks/` | Benchmark runs and reports. Change it **only** with `benchmark_report`. |
 | `queue.json` | Jobs the user queued on the dashboard. Change it **only** with `queue_next` and `queue_update`. |
 
 ## Hard rules (apply to every mode)
@@ -58,6 +59,7 @@ argument-hint: "init | doctor | find | triage [job_id|all-new|N] | status | prep
    - `auto_submit` is the **user's choice**, `false` by default. `init` asks them, and they can change it any time by telling you ("turn auto-submit on/off") or by editing `facts.yaml`.
    - Change `apply_policy` **only** when the user explicitly tells you to in this conversation, then read the new values back to them. Never turn `auto_submit`, `auto_consent`, `auto_verify_code` or `read_reply_emails` on by your own decision, never infer consent, and never suggest turning either on to get past a BLOCK.
    - While it is `false`, stop before submit and let the user click it.
+   - In `benchmark` mode never submit, whatever `auto_submit` says. A job that was in a benchmark is never auto-submitted later either: `submit_check` blocks it.
 
 ## Keep the user out of it
 
@@ -371,7 +373,7 @@ The deliverable is always the PDF. Never hand the user markdown or `.tex` as the
 
 Only for jobs with `status=prepared` (or `filled`, to resume). The browser is pilotfish. It uploads only files sitting directly in the data folder's `upload/`.
 
-Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__browser_*`. Another pilotfish (a separate MCP server or a claude.ai connector) uploads from a different folder that doesn't hold the staged PDF. If the plugin's tools are missing, run `doctor` mode instead of switching to another browser.
+Use **only** this plugin's browser tools, `mcp__plugin_job-pilot_pilotfish__browser_*`. Another pilotfish (a separate MCP server or a claude.ai connector) uploads from a different folder that doesn't hold the staged PDF. If the plugin's tools are missing, run `doctor` mode instead of switching to another browser. The one exception is the Claude in Chrome run of `benchmark` mode.
 
 1. **Check the posting is still open.** Open the job's `url` from `meta.json`. If the page says the role is closed or filled, call `tracker_set` with `{"status": "skipped", "notes": "Closed: ..."}` and stop.
 2. **Stage the resume.** Call `stage_upload job_id=<job_id>`. Never copy files into `upload/` yourself. If it errors (stale PDF, failed fact-check), go back to `prepare`.
@@ -488,3 +490,35 @@ Find, fill and submit jobs one after another, up to N submissions. The default i
    - A verification code after submit is the exception: the application is already sent, and codes expire. Handle it as in apply step 5 (from email if `auto_verify_code` is on, else ask the user now and wait), then confirm and log before the next job.
 3. Call `stage_upload` fresh for every job. The browser has one tab, so opening the next job clears the last form. Save every answer in `answers.md` first: a form left for the user is filled again when they are ready for it.
 4. At the end, report each job as submitted, waiting on the user (and why), or skipped, plus today's `submissions.log` lines.
+
+## Mode: `benchmark <job_id> [<job_id> ...]`
+
+Fills the same prepared application once with pilotfish and once with Claude in Chrome, to compare tokens and time. **It never submits**, whatever `auto_submit` says: never click submit, and never call `submit_check`, `submit_next` or `submit_log` here.
+
+**One call does one run** (one job in one browser). A fresh session for each run keeps the cache numbers fair.
+
+**Before the first run**, tell the user:
+- Use at least 3 jobs, across Greenhouse, Lever and Ashby. They must be `prepared`, so both runs share the same resume and `answers.md`. `prepare` any that aren't, in another session.
+- These jobs will never be auto-submitted afterwards. They can still submit them by hand.
+- Allow both browsers' tools first (`mcp__plugin_job-pilot_pilotfish` and `mcp__claude-in-chrome`), because waiting for a permission prompt counts as time.
+- Keep the same model and effort for every run, and don't work the dashboard meanwhile.
+- The Chrome run uses their own Chrome, where saved form data may fill fields by itself.
+
+**Each run:**
+1. Call `benchmark_report jobs=[...]` with every job ID, in the order the user gave. It says which job and browser come next. The browser that goes first alternates from job to job. On `NONE`, go to step 7. On an error, show it and stop.
+2. Check that this browser's tools are in the session: pilotfish as in `doctor`, or `mcp__claude-in-chrome__*`. If not, say how to connect it (`/mcp` for pilotfish, `/chrome` for Claude in Chrome) and stop. Never use the other browser instead.
+3. Call `benchmark_report` with that `job_id` and `browser`. This starts the clock.
+4. Do `apply` steps 1 to 4 for the job, with these differences:
+   - Use only this run's browser.
+   - **Upload:** call `stage_upload` in both runs. pilotfish attaches the file by its name with `browser_upload`. Claude in Chrome uses its own file upload tool: give it the full path of that one file in `upload/`, and never any other file. That browser could read others, so this rule is yours to keep.
+   - Take every answer from `answers.md` and `facts.yaml`. Don't write new answers or change either file, or the second run would have an easier form. An answer that is missing is `missing_fact`.
+   - If the posting is closed, end the run with `other` and leave the job out of the benchmark.
+   - Leave the tracker at `prepared`.
+   - All hard rules hold. Where they say to pause for the user (a CAPTCHA, a login, a consent or attestation item you may not tick), fill everything else you can, then end the run. Don't wait for the user to solve it.
+5. Read back the fields as in `apply` step 5, then **stop before submit**.
+6. End the run at once with `benchmark_report`, the same `job_id` and `browser`, and:
+   - `result=filled` if every required field is filled and nothing is left for the user;
+   - `result=needs_user` otherwise, with the main `reason`: `captcha`, `login`, `consent`, `missing_fact`, `missing_file`, `form_error` or `other`. Say the details in the chat only.
+
+   Then tell the user to close the form without submitting it, type `/clear`, and give the same command again for the next run. Don't start the next run in this session.
+7. When every run is done, call `benchmark_report` without arguments. Show the result and the path of the saved report, which holds no company names. Say how many jobs the totals cover, and that a few jobs show a tendency, not a proof.
