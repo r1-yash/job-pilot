@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/mona-sans/wdth.css";
+
+/* The page follows the system's light or dark setting. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/*
+ * An instrument panel: flat panels, thin borders, ink text. Solid colors only.
+ * --signal is the one accent color. It marks a button that starts work, a match score and the current step, nothing else.
+ * (--accent is shadcn/ui's name for the tint under the pointer.)
+ * --heat-1 to 4 are one hue in even steps, checked against the panel color in both themes.
+ */
+:root {
+  color-scheme: light;
+  --background: #f6f4ef;
+  --foreground: #141b2b;
+  --card: #ffffff;
+  --card-foreground: #141b2b;
+  --popover: #141b2b;
+  --popover-foreground: #f6f4ef;
+  --primary: #141b2b;
+  --primary-foreground: #f6f4ef;
+  --secondary: #efece4;
+  --secondary-foreground: #141b2b;
+  --muted: #efece4;
+  --muted-foreground: #5b6475;
+  --accent: #efece4;
+  --accent-foreground: #141b2b;
+  --destructive: #a82a1c;
+  --border: #e4e0d6;
+  --input: #878272;
+  --ring: #141b2b;
+  --sunk: #faf8f4;
+  --signal: #b45309;
+  --signal-foreground: #ffffff;
+  --signal-hover: #964407;
+  --chart: #525d74;
+  --heat-0: #efece4;
+  --heat-1: #a7afbf;
+  --heat-2: #7d879b;
+  --heat-3: #525d74;
+  --heat-4: #1f2942;
+  --shade: 20 27 43 / 0.07;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #0b1220;
+    --foreground: #e8ecf3;
+    --card: #111a2e;
+    --card-foreground: #e8ecf3;
+    --popover: #e8ecf3;
+    --popover-foreground: #0b1220;
+    --primary: #e8ecf3;
+    --primary-foreground: #0b1220;
+    --secondary: #18233b;
+    --secondary-foreground: #e8ecf3;
+    --muted: #18233b;
+    --muted-foreground: #8a97ad;
+    --accent: #18233b;
+    --accent-foreground: #e8ecf3;
+    --destructive: #f2705d;
+    --border: #1e2a44;
+    --input: #5b6a88;
+    --ring: #e8ecf3;
+    --sunk: #0e1626;
+    --signal: #f5a524;
+    --signal-foreground: #0b1220;
+    --signal-hover: #ffb84a;
+    --chart: #74849f;
+    --heat-0: #1a253d;
+    --heat-1: #4d5c7c;
+    --heat-2: #74849f;
+    --heat-3: #a3b0c6;
+    --heat-4: #e2e8f1;
+    --shade: 0 0 0 / 0.28;
+  }
+}
+
+@theme inline {
+  --font-sans: "Mona Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sunk: var(--sunk);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-signal-hover: var(--signal-hover);
+  --color-chart: var(--chart);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --shadow-soft: 0 2px 8px rgb(var(--shade));
+  --animate-open: open 0.2s ease-out;
+  --animate-shut: shut 0.15s ease-in;
+  @keyframes open {
+    from { height: 0; opacity: 0; }
+    to { height: var(--radix-collapsible-content-height); opacity: 1; }
+  }
+  @keyframes shut {
+    from { height: var(--radix-collapsible-content-height); opacity: 1; }
+    to { height: 0; opacity: 0; }
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  html, body { overflow-x: clip; }
+  body { @apply bg-background font-sans text-foreground antialiased; font-size: 0.9375rem; line-height: 1.5; }
+  button:not(:disabled), summary { cursor: pointer; }
+  h1, h2, h3, h4 { overflow-wrap: anywhere; min-width: 0; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  ::selection { background: var(--primary); color: var(--primary-foreground); }
+}
+
+/* Headings use the font's wide cut. */
+@utility wide {
+  font-stretch: 116%;
+  letter-spacing: -0.022em;
+}
+@utility press {
+  transition: transform 120ms, background-color 150ms, border-color 150ms, color 150ms;
+  &:active:not(:disabled) { transform: translateY(1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
