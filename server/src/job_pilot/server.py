@@ -6,7 +6,7 @@ import shlex
 from mcp.server.mcpserver import MCPServer  # FastMCP in mcp 1.x
 
 from . import doctor as doctor_mod
-from . import config, dashboard, fetch, gate, queue, resume, tracker, workspace
+from . import config, dashboard, fetch, gate, outcomes, queue, resume, tracker, workspace
 from .config import ConfigError
 
 mcp = MCPServer("job-pilot")
@@ -100,6 +100,19 @@ def tracker_summary() -> str:
     """Triaged jobs ranked by verdict then fit score (markdown table), plus counts by status."""
     try:
         return tracker.summary_text()
+    except (tracker.TrackerError, ConfigError) as e:
+        return _err(e)
+
+
+@tool
+def outcomes_summary() -> str:
+    """What came of the applications so far: how many got a reply, a rejection, or nothing, and the median days
+    to reply. Grouped by role family, ATS, fit score, verdict, years required, company, master resume and resume
+    version, with n for every group. Groups marked "too few to judge" must not influence a decision. Ends with
+    each application that has no answer yet, its days waiting, and SILENT after apply_policy.no_response_days
+    (default 30). Reads only: it never sets an outcome."""
+    try:
+        return outcomes.summary()
     except (tracker.TrackerError, ConfigError) as e:
         return _err(e)
 
