@@ -7,10 +7,11 @@ Instructions for working on the job-pilot plugin itself. The plugin's runtime be
 A Claude Code plugin. Its parts:
 
 - `skills/job-search/SKILL.md`: the `/job-pilot:job-search` skill. With no mode it starts job-pilot and asks whether to stay in the terminal (the default) or switch to the dashboard. It holds the modes (init, doctor, find, triage, status, prepare, apply, run, dashboard, benchmark), the hard rules, the triage rubric and the templates.
-- `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 18 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, outcomes_summary, stage_upload, submit_check, submit_next, submit_log, add_job, open_dashboard, queue_next, queue_update and benchmark_report. It also serves the dashboard page (`dashboard.py`, `dashboard.html`).
+- `server/`: a Python MCP server. It is a uv project; the package is `job_pilot` and the entry point is `job-pilot-mcp`. It provides 18 tools: doctor, init_workspace, extract_resume_text, build_resume, fetch_jobs, tracker_list, tracker_set, tracker_summary, outcomes_summary, stage_upload, submit_check, submit_next, submit_log, add_job, open_dashboard, queue_next, queue_update and benchmark_report. It also serves the dashboard page (`dashboard.py`, and the built page in `static/`).
+- `web/`: the dashboard's source (React, TypeScript, Vite, Tailwind CSS). `npm run build` writes `server/src/job_pilot/static/`, which is committed, so users never need Node.js for it.
 - `hooks/`: `permission.sh` notes when Claude Code waits for the user's permission in the session that works the queue.
 - `.mcp.json`: starts the job-pilot server and, through `server/pilotfish.sh`, the pilotfish browser. The script makes the upload folder first, because pilotfish refuses to start without it, and resolves the path as `paths.py` does. Both are pointed at `${user_config.job_pilot_home}/upload`.
-- `THIRD_PARTY_NOTICES.md`: the licenses of BoardUI, whose look the dashboard adapts, and Hairline, whose Riffle figure the welcome page's card tray follows. Keep each while its part is used.
+- `THIRD_PARTY_NOTICES.md`: the licenses of what the built page contains: copied components (shadcn/ui), bundled packages and the font. Update it when you add or drop one.
 - `docs/guide.md`, `docs/benchmark.md`: the reference text behind the README. Put new detail there and keep the README short. The browser benchmark table is in both the README and `docs/benchmark.md`: change them together.
 - `docs/*.png`: the pictures in the README and guide (dashboard, jobs, rating, applications, usage). Retake them when the page's look changes, with made-up jobs only, never from a real data folder.
 
@@ -36,7 +37,8 @@ User data never lives in this repo. It is kept in the folder the user picks as `
 ## Before every commit
 
 ```bash
-cd server && uv run pytest          # all tests must pass
+cd web && npm ci && npm run build   # only if web/ changed; commit static/ too
+cd ../server && uv run pytest       # all tests must pass
 cd .. && python3 scripts/check_personal_data.py
 ```
 
@@ -73,19 +75,32 @@ It exits 2 if the denylist is missing, and 1 on a match. It reports only the fil
   - no consent or attestation item left for the user (`auto_consent`);
   - a confirmation page, after a verification code if one is asked for (`auto_verify_code`).
 - **Versions** (`versions.py`): `stage_upload` notes the hash of the PDF it staged, and `submit_log` uses that, because the resume may be rebuilt or another job staged before logging. The tracker holds hashes only. `sent/` keeps the PDF, and nothing overwrites it. `tracker_set` can't write the version columns.
-- **Outcomes** (`outcomes.py`): read only. Silent is derived, never stored. Groups with fewer than `MIN_SETTLED` settled applications are "too few to judge". The dashboard uses only `QUICK` groupings, which read no job files, because it asks every 3 seconds. New applied statuses go in `tracker.APPLIED`, and in `APPLIED` and `STATUS` in `dashboard.html`.
+- **Outcomes** (`outcomes.py`): read only. Silent is derived, never stored. Groups with fewer than `MIN_SETTLED` settled applications are "too few to judge". The dashboard uses only `QUICK` groupings, which read no job files, because it asks every 3 seconds. New applied statuses go in `tracker.APPLIED`, and in `APPLIED` and `STATUS` in `web/src/lib/jobs.ts`.
 - **Benchmark** (`benchmark.py`): `gate.problems` takes the benchmarked jobs as a required argument, so no caller can forget them. The saved report holds no company, job ID, title, link or free text.
 - **The dashboard:**
   - It may never submit, change `apply_policy`, or set a verdict, a score, or the `prepared` and `filled` statuses. `submit_check` trusts those.
   - Keep the 127.0.0.1 bind, the Host and Origin checks, the token and the nonce CSP. Tests pin them.
   - What the user types there (`ask`, replies) is passed on as a request that can't change `apply_policy` or lift a hard rule. `queue_next` says so.
   - Job files are read only for a job ID that is in the tracker.
-  - Board text goes in through `textContent` only. No outside requests, so no web fonts or CDNs.
-  - It stays one HTML file with no framework and no build step. Style goes in the nonce `<style>` block: the CSP blocks inline `style` attributes.
-  - The welcome page (`welcome()`, `start()`, `tray`) hides the sidebar until setup is done. Its three steps come only from state the page already has. `said_` changes how a line of Claude's message looks, never its words.
+  - Text from jobs, the tracker and Claude's messages is rendered as React text only, and links go through `safeUrl`. Never use `dangerouslySetInnerHTML` or any other way to turn a string into HTML. A test searches `web/src` for them, and the CSP's `require-trusted-types-for 'script'` makes the browser refuse them.
+  - The page makes no outside request when it runs: no CDN, no remote font or image. Everything is bundled at build time. A font is installed as a package.
+  - The server sends only the files it finds in `static/`, by exact name. It never joins a request path to a folder.
+  - The welcome page (`web/src/views/welcome.tsx`) hides the sidebar until setup is done. Its three steps come only from state the page already has. `Said` changes how a line of Claude's message looks, never its words.
   - Hover text on chart marks uses `data-tip`, which shows at once and works by touch. The browser's own `title` text is too slow for small marks.
   - Nothing in the server may write to stdout, which carries the MCP protocol. A program it starts (`_open_file`: the browser, a PDF viewer) gets no stdout either. Tests replace `_open_file`, so they never open anything.
   - The page writes to `facts.yaml` only under `answers:`, through `answers.save`. The welcome page saves the resume to `resume/original.<ext>`, a fixed name, and queues a `setup` task: the session writes the profile.
+- **The frontend** (`web/`):
+  - React, TypeScript, Vite and Tailwind CSS, with shadcn/ui components and Motion for animation. Colors are tokens in `web/src/index.css`, for light and dark.
+  - The look is a cockpit instrument panel: calm, precise, high contrast. Solid colors only. No purple, violet or pink, no gradients, no glass or backdrop blur, no glows. Depth comes from borders, spacing and one soft shadow (`shadow-soft`).
+  - One accent color, amber (`signal`), only for a button that starts work, match scores and the current step. Errors are red. Everything else is ink, muted or panel.
+  - Motion is short: fades and small rises, under 250ms. Nothing loops.
+  - Charts use one hue (`chart`, `heat-*`), never the accent color. Check a changed ramp for even steps and contrast against the panel.
+  - A build step is allowed, but the built page is committed. After any change in `web/`, run `cd web && npm ci && npm run build` and commit `static/` with the source. CI rebuilds it and fails if the committed copy is out of date.
+  - Copy in only components whose license allows it, and add them to `THIRD_PARTY_NOTICES.md`. Aceternity UI's license forbids passing on its source files, so build such effects ourselves.
+  - The CSP allows no inline script and no `style` attribute in HTML. React and Motion set styles through the DOM, which is allowed. A library that adds its own `<style>` element needs the nonce (`web/src/lib/nonce.ts`). Never add `unsafe-inline` or `unsafe-eval`.
+  - Nothing flashes, loops distractingly or replays its entrance on a 3-second poll: key lists by ID, and keep unchanged state the same object (`keep` in `web/src/lib/api.ts`).
+  - `prefers-reduced-motion` turns off all motion. Keep focus visible, contrast at WCAG AA in both themes, and no sideways scroll at 375px.
+  - Don't name a folder in `web/` `jobs`, `resume`, `upload` or `memory`: `.gitignore` hides those.
 - **The queue** (`queue.py`): one session works it at a time (`queue.worker.lock`), because sessions share `upload/`. An entry where submit may have been clicked is never retried until the user says whether it was sent, or the page visibly refused it (`not_sent`). pilotfish has one tab and can't open another: `tab` marks the entry whose form is in it, and other jobs are `parked`.
 - **A session that works the queue must never end its turn without waiting.** After every `queue_update`, including `needs_you`, it calls `queue_next` and starts the wait it gives. Otherwise nobody hears the user's answer and the page looks frozen. Test changes to this flow in a real session: unit tests don't catch it.
 - **The hook** only observes: no output, always exit 0, and never the tool's input.

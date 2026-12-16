@@ -4,9 +4,10 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 
 ## State
 
-- `main` at https://github.com/r1-yash/job-pilot is at 0.6.0 (`plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__`). There is no git tag or GitHub release yet.
-- 382 server tests pass locally (`cd server && uv run pytest`) and in CI on Python 3.10 and 3.13, with tectonic, so none is skipped.
-- **New in 0.6.0:** the start asks terminal (default) or dashboard, the welcome and setup screens are redesigned, and the dashboard has one accent color and no gradients.
+- `main` at https://github.com/r1-yash/job-pilot is at 0.7.0 (`plugin.json`, `pyproject.toml`, `uv.lock` and `job_pilot.__version__`). There is no git tag or GitHub release yet.
+- 384 server tests pass locally (`cd server && uv run pytest`), with tectonic, so none is skipped. CI runs them on Python 3.10 and 3.13.
+- **New in 0.7.0:** the whole dashboard is redesigned and rebuilt in React and Tailwind CSS (`web/`). What it can do, its API and its protections are the same.
+- **New in 0.6.0:** the start asks terminal (default) or dashboard, and the welcome and setup screens were redesigned (replaced in 0.7.0).
 - **New in 0.5.0:** one command to start, setup on the dashboard, offers to install missing tools, a default data folder, no restart, and a short README. How far it is tested is under [Start and setup](#start-and-setup-050).
 - `claude plugin validate ./` passes with two warnings: no plugin icon, and the root `CLAUDE.md` isn't loaded as plugin context (it's a developer file).
 - `scripts/check_personal_data.py` is clean.
@@ -47,7 +48,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - `submit_check` also blocks a job at a company applied to within `apply_policy.reapply_cooldown_days` (default 90 when the key is missing, `null` or 0 = off). Companies match by name, case and spacing ignored (`gate.recent_at_company`).
 - `submit_log(company=, title=, url=)` without a `job_id` records an application made outside job-pilot: a tracker row `manual__<company>__<title>` with `ats=manual`, `status=submitted`, plus a log line. The skill's `status` mode asks about replies and sets `rejected`, `interview` or `offer`.
 
-**Dashboard** (`dashboard.py`, `dashboard.html`, `queue.py`, `answers.py`, `permission.py`, `usage.py`, `hooks/`)
+**Dashboard** (`dashboard.py`, `static/`, `web/`, `queue.py`, `answers.py`, `permission.py`, `usage.py`, `hooks/`)
 - `open_dashboard` serves one page from a daemon thread in the MCP server, on 127.0.0.1 and a random port. The key travels in the URL fragment, then in a header. The tool also opens the page in the default browser (`dashboard.show`), unless an open page asked for data in the last 10 seconds.
 - **Why the session works a queue:** the page never starts Claude. `queue_next` claims an entry; with none, the session waits on `queue.wake` with a background shell loop, which uses no tokens. `queue.wake` is removed only under the queue lock and only when nothing is queued, so an entry added just before the wait isn't missed.
 - **One worker:** the session's server process holds `queue.worker.lock` until it exits. Two sessions would overwrite each other's resume in `upload/`. The lock also shows which entries a closed session left behind.
@@ -60,7 +61,7 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - **Tasks:** an entry's `kind` is job, find, triage, run or ask. `run` is turned into one entry per job by the server (`_expand`), and reaches the session only when too few good matches exist.
 - **One tab:** pilotfish's `browser_tabs` lists and switches tabs but can't open one. In the first live run a second form wiped the first. So a form waiting for the user holds the tab, and other jobs are prepared and `parked`. A form known to need the user is parked too, and done last.
 - **`best_jobs`** (for `run` and the page's Best matches) asks `gate.problems` about everything but auto-submit, the cap and the status. It takes one job per company and leaves out jobs that failed for good.
-- **Design:** the look is adapted from BoardUI (MIT, `THIRD_PARTY_NOTICES.md`). Its React and Tailwind code isn't used, so the page stays one file with no build step. The grid of applications per day is our own, and counts the dates in the submissions log. Pointing at or tapping a day shows its count (`data-tip`).
+- **Design:** a cockpit instrument panel, in solid colors with one amber accent (the rules are in `CLAUDE.md`, the source in `web/`, see [Frontend](#frontend)). The welcome page has four boarding passes, one per answer, and a flight path for the three steps. Both are our own, and so is the grid of applications per day. The grid counts the dates in the submissions log. Pointing at or tapping a day shows its count (`data-tip`). A first version with a purple and blue sky, gradients and glows was rejected by the author.
 
 **Feedback loop** (`outcomes.py`, `versions.py`)
 - `outcomes_summary` puts each application in one bucket: responded, rejected, silent or waiting. An interview followed by a rejection counts as responded. Setting a job back to `submitted` undoes a mistaken outcome.
@@ -92,10 +93,19 @@ Where job-pilot stands, for the next person (or session) picking it up. Last upd
 - Runs on pushes and pull requests to `main`.
 - Server tests on Python 3.10 and 3.13, with tectonic installed (`wtfjoke/setup-tectonic`). `JOB_PILOT_REQUIRE_TECTONIC=1` makes the PDF build tests fail instead of skip if tectonic is missing.
 - `claude plugin validate ./`.
+- Builds `web/` and fails if the committed page differs (new in 0.7.0).
 - The personal-data scan is not in CI, because the denylist is local by design.
 
 **Docs**
 - README: kept short. Hero picture, what it does, pilotfish vs Claude in Chrome, getting started, pictures, commands, guardrails, the auto-submit checks. The rest is in `docs/guide.md` (dashboard, outcomes, token counts, fewer interruptions, auto-submit settings, experience level, data layout, how memory works, known limitations) and `docs/benchmark.md` (full browser results and how to run one). By the author's choice the only run statistics are that browser comparison (two forms, 2026-12-16). Add an Ashby form and more runs when there are some.
+
+## Frontend
+
+- **Where:** `web/src/`. `views/` has one file per page, `components/` our own parts, `components/ui/` the copied shadcn/ui parts, `lib/` the state, the API calls and the wording of statuses. Colors are tokens in `index.css`.
+- **Build:** `cd web && npm ci && npm run build` (Node.js 22). It writes `server/src/job_pilot/static/`. Commit that with the source. `npm run watch` rebuilds on every save, and reloading the page shows the change. There is no dev server, because the page needs the server's token and nonce.
+- **Add a shadcn/ui component:** `cd web && npx shadcn@latest add <name>`. It lands in `components/ui/` (`components.json`). Then read the code: remove what isn't used, and replace anything that loads from outside, adds its own `<style>` without the nonce, or sets HTML from a string. Add new packages and sources to `THIRD_PARTY_NOTICES.md`.
+- **Magic UI and Aceternity UI aren't used.** Their effects don't fit the design. Aceternity UI's license also forbids passing on its source files, and this repo is public.
+- **Security:** fixed file names served by exact match, a new nonce per request, no `unsafe-*`, and trusted types, so the browser refuses any string turned into HTML. The tests check the headers and search the source.
 
 ## Start and setup (0.5.0)
 
@@ -104,7 +114,7 @@ The aim: someone who doesn't code can start, then use the dashboard, or commands
 **How it works**
 1. The user adds the plugin and types `/job-pilot:job-search`. Claude Code can't run anything when a plugin is installed, so one command is the least possible. The page isn't opened at every session start on purpose: it would pop up during other work.
 2. The skill checks uv, Node.js and tectonic with the shell, and offers to install what is missing. It loads even when both servers fail to start.
-3. `init_workspace`, then the question: stay in the terminal (default) or switch to the dashboard. Terminal goes to `init`, or to a short summary for someone already set up. Dashboard calls `open_dashboard`. Without a master resume, jobs or applications, Home shows the welcome page (`welcome()` in `dashboard.html`).
+3. `init_workspace`, then the question: stay in the terminal (default) or switch to the dashboard. Terminal goes to `init`, or to a short summary for someone already set up. Dashboard calls `open_dashboard`. Without a master resume, jobs or applications, Home shows the welcome page (`web/src/views/welcome.tsx`).
 4. The form goes to `do_setup`, which saves the resume as `resume/original.<ext>` (8 MB at most) and queues a `setup` task.
 5. The session follows "Setup from the page" in SKILL.md: it confirms the profile in two messages, builds the master, and waits for approval on the page. **Open the draft resume** opens the PDF (`do_draft`).
 6. `apply_policy` stays off. The chat tells the user how to change it.
@@ -112,7 +122,7 @@ The aim: someone who doesn't code can start, then use the dashboard, or commands
 **Tested on 2026-12-16**
 - With the tools hidden, the skill loads, names what is missing and asks first.
 - A whole setup in a real session (`claude -p`, Sonnet), with a script as the user and a made-up resume: from the queued form to an approved master. The first try failed, because the session asked its question and ended its turn without waiting for the answer. Step 7 of `dashboard` mode now says to always go back to `queue_next`.
-- The welcome page in a browser: light, dark, phone width, and its error messages. Again for the 0.6.0 redesign, with sending the form and leaving the page and coming back.
+- The welcome page in a browser: light, dark, phone width, and its error messages. Again for the 0.6.0 redesign, with sending the form and leaving the page and coming back. For 0.7.0, every page was checked the same way, with made-up data and a script clicking through it.
 - The author's own install from GitHub, as a new user, after removing 0.4.0. On the first try the install line didn't finish, so the command was unknown. The cause isn't known. If others trip there, make that README step clearer.
 
 **Not tested:** the terminal or dashboard question in a live session (0.6.0), installing the tools for real, the welcome form in a live session (the script queued it directly), and Word files there.
