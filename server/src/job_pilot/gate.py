@@ -20,7 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import config, paths, resume, tracker
+from . import config, paths, resume, tracker, versions
 
 
 def today() -> str:
@@ -163,6 +163,7 @@ def stage_upload(job_id: str) -> str:
         for name in removed:
             (up / name).unlink()
         shutil.copy2(pdf, up / pdf.name)
+        versions.note(job_id, "staged", up / pdf.name, versions.master_of(job_id, pdf, facts))
     gone = f" Removed: {', '.join(removed)}." if removed else ""
     return (f"Staged {pdf.name} for {job_id} in {up}.{gone}\n"
             f"Attach it with browser_upload using the file name only: {pdf.name}")
@@ -243,7 +244,8 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
                url: str | None = None) -> str:
     """Log a submission. With job_id: a tracked job. With company and title instead: an application
     the user made outside job-pilot. It gets a tracker row (ats manual, status submitted) so its
-    outcome can be tracked, and it counts for the cooldown."""
+    outcome can be tracked, and it counts for the cooldown.
+    A tracked job also gets its resume's version, and keeps a copy of the PDF in jobs/<job_id>/sent/."""
     policy = config.policy()
     if not job_id:
         company, title, url = _one_line(company), _one_line(title), _one_line(url)
@@ -264,4 +266,9 @@ def submit_log(job_id: str | None = None, company: str | None = None, title: str
         line = "\t".join(_one_line(x) for x in (today(), job_id, row["company"], row["title"], row["url"]))
         with path.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
+    if row["ats"] != "manual":
+        try:
+            versions.record_sent(job_id, job_pdf(job_id, config.facts(required=False)))
+        except (OSError, ValueError, config.ConfigError, tracker.TrackerError) as e:   # it was sent: the log stands
+            return f"logged {job_id} (but its resume version was not saved: {e})"
     return f"logged {job_id}"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from job_pilot import paths, resume
+from job_pilot import paths, resume, versions
 
 MASTER = (paths.TEMPLATES / "resume_template.tex").read_text()
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -396,6 +397,8 @@ def test_build_job_end_to_end(home):
     assert "Fact-check passed" in out and "(1 page)" in out
     assert (jd / "Your_Name_Resume.pdf").exists() is False   # placeholder name -> generic file name
     assert (jd / "Resume.pdf").exists()
+    built = json.loads((jd / "versions.json").read_text())["built"]
+    assert built == {"pdf": versions.digest(jd / "Resume.pdf"), "master": versions.digest(home / "resume" / "master.tex")}
 
     (jd / "resume.tex").write_text(MASTER.replace("12 internal", "120 internal"))
     out = resume.build_job("examplecorp__1")

@@ -41,7 +41,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config, paths
+from . import config, paths, versions
 
 DEFAULT_RESUME_TEX = "resume/master.tex"
 DRAFT_NAME = "master.draft.tex"
@@ -490,6 +490,7 @@ def build_job(job_id: str, check_only: bool = False, fallback: bool = False) -> 
     master = master_path(facts)
     if not master.exists():
         return f"ERROR: master resume {master} not found. Run /job-pilot:job-search init first."
+    master_version = versions.digest(master)
     tex = paths.job_dir(job_id) / "resume.tex"
     if not tex.exists():
         return f"ERROR: {tex} not found. Write the tailored copy of the master there first."
@@ -521,6 +522,7 @@ def build_job(job_id: str, check_only: bool = False, fallback: bool = False) -> 
     s = "s" if pages != 1 else ""
     if ok:
         tmp.replace(pdf)
+        versions.note(job_id, "built", pdf, master_version)
         out.append(f"Built {pdf} ({pages} page{s})" + (f". Last page {fill:.0%} full." if pages > 1 else ""))
         if msg:
             out.append(msg)

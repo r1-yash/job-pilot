@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +10,7 @@ import pytest
 import yaml
 
 from conftest import make_row
-from job_pilot import config, gate, paths, tracker
+from job_pilot import config, gate, paths, tracker, versions
 
 # Pre-made blank PDFs (made with pypdf), so the page checks run without tectonic.
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -301,3 +302,81 @@ def test_log_fields_stay_on_one_line(home):
     gate.submit_log(company="Example\tCorp", title="Platform\r\nEngineer\u2028II", url=" https://example.com/j/8\t")
     entries = gate.logged_entries(config.policy())
     assert [e[2:] for e in entries] == [["Example Corp", "Platform Engineer II", "https://example.com/j/8"]]
+
+
+# ---------------------------------------------------------------- which resume was sent
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
+def sent(home, job_id=JOB) -> list[bytes]:
+    return [p.read_bytes() for p in sorted((home / "jobs" / job_id / "sent").glob("*"))]
+
+
+def test_log_records_the_resume_version_and_keeps_the_pdf(ready):
+    gate.submit_log(JOB)
+    row = tracker.get_row(JOB)
+    assert row["resume_version"] == sha(ONE_PAGE) and row["master_version"] == sha(MASTER.encode())
+    assert row["fit_score"] == "80" and sent(ready) == [ONE_PAGE]
+
+
+def test_version_is_right_when_another_job_was_staged_since(ready):
+    prepared_job(ready, "othercorp__2", pdf_bytes=ONE_PAGE_B)
+    assert gate.stage_upload("othercorp__2").startswith("Staged")      # same file name, another resume
+    gate.submit_log(JOB)
+    assert tracker.get_row(JOB)["resume_version"] == sha(ONE_PAGE) and sent(ready) == [ONE_PAGE]
+
+
+def test_version_follows_the_staged_pdf_not_a_rebuild(ready):
+    pdf = ready / "jobs" / JOB / "Resume.pdf"
+    pdf.write_bytes(ONE_PAGE_B)                                        # rebuilt after the form was filled
+    gate.submit_log(JOB)
+    assert tracker.get_row(JOB)["resume_version"] == sha(ONE_PAGE) and sent(ready) == [ONE_PAGE]
+
+
+def test_no_copy_is_kept_when_the_sent_pdf_is_gone(ready):
+    (ready / "jobs" / JOB / "Resume.pdf").write_bytes(ONE_PAGE_B)
+    (ready / "upload" / "Resume.pdf").write_bytes(TWO_PAGES)
+    assert gate.submit_log(JOB) == f"logged {JOB}"
+    assert tracker.get_row(JOB)["resume_version"] == sha(ONE_PAGE) and sent(ready) == []
+
+
+def test_sent_copy_outlives_a_rebuild_and_a_second_log(ready):
+    gate.submit_log(JOB)
+    (ready / "jobs" / JOB / "Resume.pdf").write_bytes(ONE_PAGE_B)
+    assert gate.submit_log(JOB).startswith("already logged")
+    assert tracker.get_row(JOB)["resume_version"] == sha(ONE_PAGE) and sent(ready) == [ONE_PAGE]
+
+
+def test_master_version_comes_from_the_build(home):
+    write_policy(home)
+    d = prepared_job(home)
+    versions.note(JOB, "built", d / "Resume.pdf", "oldmaster123")
+    gate.submit_log(JOB)                                               # never staged: the user attached it
+    assert tracker.get_row(JOB)["master_version"] == "oldmaster123"
+
+
+def test_master_version_is_blank_when_unknown(home):
+    write_policy(home)
+    prepared_job(home)
+    later = time.time() + 600
+    os.utime(home / "resume" / "master.tex", (later, later))           # changed after this old PDF was built
+    gate.submit_log(JOB)
+    row = tracker.get_row(JOB)
+    assert row["resume_version"] == sha(ONE_PAGE) and row["master_version"] == ""
+
+
+def test_outside_applications_and_missing_pdfs_have_no_version(home):
+    write_policy(home)
+    tracker.append_new([make_row(JOB)])
+    assert gate.submit_log(JOB) == f"logged {JOB}"
+    gate.submit_log(company="Sample Labs", title="Engineer")
+    assert {r["resume_version"] for r in tracker.read_rows()} == {""}
+
+
+def test_a_version_problem_never_loses_the_log(ready, monkeypatch):
+    def fail(*a):
+        raise OSError("disk full")
+    monkeypatch.setattr(versions, "record_sent", fail)
+    assert gate.submit_log(JOB).startswith(f"logged {JOB}")
+    assert gate.is_logged(gate.logged_entries({}), JOB)
