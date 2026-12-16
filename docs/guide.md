@@ -36,7 +36,7 @@ This opens a page on your own computer in your browser. `/job-pilot:job-search` 
 
 **Why a job got its rating.** Click a job to see what matches, what is missing, its form answers and its posting.
 
-![A job's rating: the reasons, the must-haves with a tick or a cross and the evidence for each, and the risks](rating.png)
+![A job's rating: the reasons, the must-haves with a yes or a no and the evidence for each, and the risks](rating.png)
 
 Good to know:
 

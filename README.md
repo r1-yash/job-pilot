@@ -95,7 +95,7 @@ Something wrong? Run `/job-pilot:job-search doctor`.
 <table>
 <tr>
 <td width="50%"><img src="docs/jobs.png" alt="The Jobs page: a searchable list of jobs with a rating, a fit score, progress and an Apply button for each"><br><b>Jobs.</b> Search, filter, and apply to one or several.</td>
-<td width="50%"><img src="docs/rating.png" alt="A job's rating: the reasons, the must-haves with a tick or a cross and the evidence for each, and the risks"><br><b>Ratings.</b> See what matches, what is missing, and why.</td>
+<td width="50%"><img src="docs/rating.png" alt="A job's rating: the reasons, the must-haves with a yes or a no and the evidence for each, and the risks"><br><b>Ratings.</b> See what matches, what is missing, and why.</td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/applications.png" alt="The Applications page: a grid of applications per day, and reply rates by role, job board, fit score and master resume"><br><b>Applications.</b> Track replies, and see what gets them.</td>
