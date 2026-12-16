@@ -111,6 +111,11 @@ details summary { display: inline-flex; min-height: 28px; align-items: center; c
 /* applications per day */
 .activity { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: var(--s5); margin-top: var(--s4); } .activity h2 { font-size: var(--t-sm); font-weight: 500; color: var(--dim); letter-spacing: 0; }
 .big { display: flex; align-items: center; gap: var(--s2); font-size: 1.75rem; font-weight: 600; line-height: 1.3; } .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s3); } .tiles div { padding: var(--s2) var(--s3); border-radius: var(--r-in); background: var(--sunk); font-size: var(--t-xs); color: var(--dim); } .tiles b { display: block; font-size: var(--t-md); font-weight: 600; color: var(--ink); }
+/* what's working */
+.works { margin-top: var(--s4); } .works > p { margin-top: var(--s1); max-width: 72ch; font-size: var(--t-sm); color: var(--dim); } .works > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--s4) var(--s5); margin-top: var(--s4); } .works h3 { margin-bottom: var(--s1); font-size: var(--t-sm); color: var(--ink2); }
+.works li { padding: 5px 4px; border-radius: 6px; font-size: var(--t-sm); } .works li > span { display: flex; justify-content: space-between; gap: var(--s3); } .works li > span > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .works li b { font-weight: 600; white-space: nowrap; } .works li.few { color: var(--dim); } .works li.few b { font-weight: 400; }
+.meter { display: block; width: 100%; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--sunk); } .meter rect { fill: var(--go); } .works .few .meter { opacity: 0.6; }
+
 details.add { margin-top: var(--s4); } .year { overflow-x: auto; scrollbar-width: none; } .cells { display: grid; grid-template-rows: 16px repeat(7, auto); grid-auto-flow: column; grid-auto-columns: minmax(11px, 1fr); gap: 3px; font-size: 11px; line-height: 14px; color: var(--dim); } .cells b { font-weight: 400; white-space: nowrap; width: 0; } .cells i { aspect-ratio: 1; border-radius: 3px; background: var(--a0); } .cells i.none { visibility: hidden; }
 .l1 { background: var(--a1) !important; } .l2 { background: var(--a2) !important; } .l3 { background: var(--a3) !important; } .l4 { background: var(--a4) !important; }
 .key { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: var(--s2); font-size: var(--t-xs); color: var(--dim); } .key i { width: 11px; height: 11px; border-radius: 3px; background: var(--a0); }
@@ -470,7 +475,7 @@ async function details(job_id) {
   const tabs = [["triage", "Rating"], ["answers", "Form answers"], ["posting", "Job posting"]].filter(([k]) => data.docs[k]), doc = el("div", { class: "doc" }), help = el("p", { class: "help bad", "aria-live": "polite" });
   const show = k => { doc.replaceChildren(...prose(data.docs[k])); for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.k === k)); };
   const seg = el("div", { class: "seg", role: "group", "aria-label": "File" }, tabs.map(([k, t]) => el("button", { type: "button", "data-k": k, onclick: () => show(k) }, t)));
-  const pdf = data.resume && el("button", { type: "button", class: "btn", onclick: () => act(pdf, "resume", { job_id }, m => { help.textContent = m; }) }, "Open the resume"), apply = applyButton(j);
+  const pdf = data.resume && el("button", { type: "button", class: "btn", onclick: () => act(pdf, "resume", { job_id }, m => { help.textContent = m; }) }, data.resume === "sent" ? "Open the resume you sent" : "Open the resume"), apply = applyButton(j);
   if (apply?.tagName === "BUTTON") { apply.classList.add("go"); apply.addEventListener("click", () => d.close()); }
   d.setAttribute("aria-label", `${j.title} at ${j.company}`);
   d.replaceChildren(el("div", { class: "sheet" }, el("div", { class: "who" }, face(j.company), el("div", {}, el("h2", {}, j.title), el("p", {}, [j.company, j.location].filter(Boolean).join(", "))), j.fit_score !== "" && el("span", { class: "fit" + (rated(j) ? " good" : "") }, j.fit_score), el("button", { type: "button", class: "btn plain x", onclick: () => d.close() }, "Close")),
@@ -481,6 +486,21 @@ async function details(job_id) {
 
 // ---------------------------------------------------------------- records
 function head(cols) { return el("thead", {}, el("tr", {}, cols.map(([t]) => el("th", { scope: "col" }, t)))); }
+function works() {
+  const o = S.outcomes; if (!o.total.n) return null;
+  const NS = "http://www.w3.org/2000/svg", SHOWN = 5, none = "No numbers here yet";
+  const meter = rate => { const v = document.createElementNS(NS, "svg"), r = document.createElementNS(NS, "rect"); for (const [k, x] of [["viewBox", "0 0 100 6"], ["preserveAspectRatio", "none"], ["class", "meter"], ["aria-hidden", "true"]]) v.setAttribute(k, x); r.setAttribute("width", rate); r.setAttribute("height", 6); v.append(r); return v; };
+  const row = g => el("li", { class: g.enough ? "" : "few", "data-tip": g.enough ? `${g.responded} of ${g.settled} got a reply` + (g.waiting ? `, ${g.waiting} still waiting` : "") : "too few to judge" },
+    el("span", {}, el("span", {}, g.name), el("b", { class: "num" }, (g.enough ? g.rate + "%, " : "") + "n=" + fmt(g.n), !g.enough && el("span", { class: "visually-hidden" }, ", too few to judge"))), meter(g.enough ? g.rate : 0));
+  const t = o.total, n = k => fmt(t[k]);
+  return el("section", { class: "card works" }, el("h2", {}, "What’s working"),
+    el("p", {}, `${n("responded")} got a reply, ${n("rejected")} rejected, ${n("silent")} silent, ${n("waiting")} waiting. ` + (t.enough ? `${t.rate}% replied, leaving out those still waiting.` : "More answers are needed before these numbers mean much.")),
+    el("div", {}, o.groups.map(g => el("div", {}, el("h3", {}, g.title), g.rows.length ? el("ul", {}, g.rows.slice(0, SHOWN).map(row)) : el("p", { class: "quiet small" }, none), g.rows.length > SHOWN && el("p", { class: "quiet small" }, `and ${fmt(g.rows.length - SHOWN)} more`)))));
+}
+function resumeButton(a) {
+  if (!a.resume) return el("span", { class: "quiet" }, "Not saved");
+  const b = el("button", { type: "button", class: "btn", "aria-label": `Open the resume for ${a.title} at ${a.company}`, "data-tip": a.resume === "sent" ? "The exact PDF you sent" : "May have been rebuilt since you applied", onclick: () => act(b, "resume", { job_id: a.job_id }) }, "Open resume"); return b;
+}
 function applications() {
   const help = el("p", { class: "help", id: "out-h", "aria-live": "polite" });
   const f = (id, label, type = "text", req = true) => el("div", {}, el("label", { htmlFor: id }, label), el("input", { id, name: id, class: "field", type, autocomplete: "off", "aria-required": String(req), "aria-describedby": "out-h" }));
@@ -496,14 +516,14 @@ function applications() {
       if (!await act(save, "log", body, say)) for (const [k, x] of [["company", body.company], ["role", body.title], ["posting", body.url]]) form.elements[k].value = x;
     } }, el("div", { class: "outside" }, f("company", "Company"), f("role", "Role"), f("posting", "Link (optional)", "url", false), save), help));
   if (!S.applications.length) return [el("h1", {}, "Applications"), outside, el("div", { class: "empty" }, el("h2", {}, "No applications yet"), el("p", {}, "They appear here once one is submitted, with the date and what came of it."))];
-  return [el("h1", {}, "Applications"), ...activity(), outside, el("div", { class: "panel" }, el("table", {}, head([["Role"], ["Applied"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
+  return [el("h1", {}, "Applications"), ...activity(), works(), outside, el("div", { class: "panel" }, el("table", {}, head([["Role"], ["Applied"], ["Resume"], ["Outcome"], ["Note"]]), el("tbody", {}, S.applications.map(a => {
     const sel = el("select", { id: "o-" + a.job_id, class: "field", "aria-label": `Outcome at ${a.company}`, onchange: () => act(sel, "outcome", { job_id: a.job_id, status: sel.value }) },
       [["submitted", "Waiting"], ["replied", "Replied"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"]].map(([v, t]) => el("option", { value: v, selected: v === a.status }, t)));
     const note = el("input", { id: "n-" + a.job_id, class: "field", type: "text", value: a.note, autocomplete: "off", "aria-label": `Note on ${a.company}`, onchange: () => { const v = note.value; note.defaultValue = v; act(null, "outcome", { job_id: a.job_id, note: v }); } });
     note.setAttribute("value", a.note);
     return el("tr", {}, el("td", {}, link(a.title, a.url, "name"), el("div", { class: "quiet" }, a.company),
       a.history.length > 1 && el("details", { "data-id": a.job_id }, el("summary", {}, "History"), el("ul", { class: "quiet" }, a.history.map(h => el("li", {}, `${day(h.date)}: ${STATUS[h.status] || h.status}`))))),
-      el("td", { class: "nowrap num" }, day(a.date)), el("td", { class: "wide" }, sel), el("td", { class: "wide" }, note));
+      el("td", { class: "nowrap num" }, day(a.date)), el("td", { class: "nowrap" }, resumeButton(a)), el("td", { class: "wide" }, sel), el("td", { class: "wide" }, note));
   }))))];
 }
 function profile() {
@@ -550,7 +570,7 @@ document.documentElement.addEventListener("pointerleave", ev => { if (ev.pointer
 addEventListener("scroll", () => { $("#tip").hidden = true; }, true);
 
 // ---------------------------------------------------------------- loop
-const DATA = { jobs: () => [S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], applications: () => S.applications, profile: () => S.questions, usage: () => S.tokens };
+const DATA = { jobs: () => [S.jobs, S.queue.entries.map(e => [e.job_id, e.state])], applications: () => [S.applications, S.outcomes], profile: () => S.questions, usage: () => S.tokens };
 function render(force) {
   if (!S) return;
   top_(); side();

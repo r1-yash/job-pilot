@@ -222,3 +222,48 @@ def test_the_link_is_given_when_no_browser_opens(web, monkeypatch):
     monkeypatch.setattr(dashboard, "_open_file", fail)
     out = server.open_dashboard()
     assert dashboard.start() in out and "could not be opened" in out
+
+
+# ---------------------------------------------------------------- the resume behind each application
+def test_each_application_opens_the_resume_it_was_sent_with(web, monkeypatch):
+    opened = []
+    monkeypatch.setattr(dashboard, "_open_file", opened.append)
+    d = paths.job_dir(JOB)
+    d.mkdir(parents=True)
+    (d / "Resume.pdf").write_bytes(b"%PDF sent")
+    assert web.do("job", job_id=JOB)[1]["resume"] == "current"
+    gate.submit_log(JOB)
+    tracker.update(JOB, {"status": "submitted"})
+    (d / "Resume.pdf").write_bytes(b"%PDF rebuilt")
+    assert web.state()["applications"][0]["resume"] == web.do("job", job_id=JOB)[1]["resume"] == "sent"
+    assert web.do("resume", job_id=JOB)[0] == 200 and opened == [str(d / "sent" / "Resume.pdf")]
+    assert (d / "sent" / "Resume.pdf").read_bytes() == b"%PDF sent"
+
+
+def test_older_and_outside_applications_say_what_they_have(web, monkeypatch):
+    opened = []
+    monkeypatch.setattr(dashboard, "_open_file", opened.append)
+    d = paths.job_dir(JOB)
+    d.mkdir(parents=True)
+    (d / "Resume.pdf").write_bytes(b"%PDF")
+    tracker.update(JOB, {"status": "submitted"})                        # sent before copies were kept
+    web.do("log", company="Sample Labs", title="Engineer")
+    assert {a["job_id"]: a["resume"] for a in web.state()["applications"]} == \
+        {JOB: "current", "manual__sample-labs__engineer": ""}
+    assert web.do("resume", job_id=JOB)[0] == 200 and opened == [str(d / "Resume.pdf")]
+    assert web.do("resume", job_id="manual__sample-labs__engineer")[0] == 400
+    assert web.do("resume", job_id="../" + JOB)[0] == 400 and web.do("resume", job_id="nope__1")[0] == 400
+    assert len(opened) == 1
+
+
+def test_whats_working_panel(web):
+    assert web.state()["outcomes"]["total"]["n"] == 0
+    for i in range(5):
+        tracker.append_new([make_row(f"a__{i}", ats="lever", fit_score="90", status="replied" if i < 2 else "rejected")])
+    tracker.update(JOB, {"status": "submitted"})
+    o = web.state()["outcomes"]
+    rows = {g["key"]: {r["name"]: r for r in g["rows"]} for g in o["groups"]}
+    assert o["total"]["n"] == 6 and rows["ats"]["lever"]["rate"] == 40 and rows["ats"]["lever"]["enough"]
+    assert not rows["ats"]["greenhouse"]["enough"] and rows["fit"]["85+"]["n"] == 5 and rows["role"]["SWE"]["n"] == 5
+    page = web.ask("/")[1]
+    assert "too few to judge" in page and " style=" not in page

@@ -26,7 +26,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from . import answers, config, doctor, gate, paths, permission, queue, tracker, usage
+from . import answers, config, doctor, gate, outcomes, paths, permission, queue, tracker, usage, versions
 
 MAX_BODY = 64 * 1024
 JOB_FIELDS = ("job_id", "company", "title", "location", "url", "verdict", "fit_score", "status", "notes", "found_date")
@@ -37,10 +37,19 @@ class BadRequest(Exception):
 
 
 # ---------------------------------------------------------------- reading
-def _applications(rows: list[dict], policy: dict) -> list[dict]:
-    sent = {e[1]: e[0] for e in gate.logged_entries(policy) if len(e) > 1}
+def _resume(job_id: str, facts: dict):
+    """(the PDF to show for a job, "sent" | "current" | ""): the one it was sent with, if that was kept."""
+    pdf = versions.sent_pdf(job_id)
+    if pdf:
+        return pdf, "sent"
+    pdf = gate.job_pdf(job_id, facts)
+    return pdf, "current" if pdf else ""
+
+
+def _applications(rows: list[dict], changes: list[dict], entries: list[list[str]], facts: dict) -> list[dict]:
+    sent = {e[1]: e[0] for e in entries if len(e) > 1}
     history: dict[str, list[dict]] = {}
-    for h in tracker.read_history():
+    for h in changes:
         if h["new_status"] in tracker.APPLIED:
             history.setdefault(h["job_id"], []).append({"date": h["date"], "status": h["new_status"]})
     out = []
@@ -52,7 +61,8 @@ def _applications(rows: list[dict], policy: dict) -> list[dict]:
         if date and not any(h["status"] == "submitted" for h in hist):
             hist = [{"date": date, "status": "submitted"}] + hist
         out.append({"job_id": r["job_id"], "date": date, "company": r["company"], "title": r["title"],
-                    "url": r["url"], "status": r["status"], "note": r["notes"], "history": hist})
+                    "url": r["url"], "status": r["status"], "note": r["notes"], "history": hist,
+                    "resume": _resume(r["job_id"], facts)[1]})
     return sorted(out, key=lambda a: a["date"], reverse=True)
 
 
@@ -61,6 +71,7 @@ def state() -> dict:
     policy = config.policy(facts)
     rows = tracker.read_rows()
     q = queue.view()
+    changes, entries = tracker.read_history(), gate.logged_entries(policy)
     return {
         "policy": {k: policy.get(k) is True for k in ("auto_submit", "auto_consent", "auto_verify_code")}
                   | {"left_today": queue.left_today(policy), "cap": policy.get("daily_submit_cap")},
@@ -68,7 +79,8 @@ def state() -> dict:
         "permission": permission.waiting() if q["worker_alive"] else None,
         "queue": q,
         "jobs": [{k: r.get(k) or "" for k in JOB_FIELDS} for r in rows],
-        "applications": _applications(rows, policy),
+        "applications": _applications(rows, changes, entries, facts),
+        "outcomes": outcomes.panel(outcomes.applications(rows, changes, entries, policy)),
         "questions": [{"key": k, "label": answers.label(k), "kind": answers.kind(k)}
                       for k in doctor._nulls(facts.get("answers") or {}, "answers") if answers.KEY.fullmatch(k)],
         "tokens": usage.snapshot({r["job_id"]: r for r in rows}),
@@ -122,12 +134,12 @@ def do_job(b: dict) -> dict:
     for key, name in DOCS.items():
         f = d / name
         out[key] = f.read_text(encoding="utf-8", errors="replace")[:MAX_DOC] if f.is_file() else ""
-    return {"docs": out, "resume": gate.job_pdf(job_id, config.facts(required=False)) is not None}
+    return {"docs": out, "resume": _resume(job_id, config.facts(required=False))[1]}
 
 
 def do_resume(b: dict) -> None:
-    """Open the job's tailored PDF in the computer's own viewer."""
-    pdf = gate.job_pdf(_job(b), config.facts(required=False))
+    """Open the job's PDF in the computer's own viewer: the one that was sent, once it has been."""
+    pdf = _resume(_job(b), config.facts(required=False))[0]
     if pdf is None:
         raise BadRequest("There is no resume for this job yet.")
     _open_file(str(pdf))
